@@ -3,6 +3,10 @@ import path from 'node:path';
 import { DATA_DIR, ensureDataDir } from '../utils/paths.js';
 
 export interface AmzConfig {
+  /** Marketplace domain, e.g. "amazon.de". The AMAZON_DOMAIN env var overrides it. */
+  domain?: string;
+  /** Path to a Chrome/Chromium binary. The AMZ_BROWSER_PATH env var overrides it. */
+  browserPath?: string;
   defaultStore?: string;
   defaultHeadless?: boolean;
   defaultLimit?: number;
@@ -11,7 +15,7 @@ export interface AmzConfig {
 
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
-const VALID_KEYS: (keyof AmzConfig)[] = ['defaultStore', 'defaultHeadless', 'defaultLimit', 'defaultTimeout'];
+const VALID_KEYS: (keyof AmzConfig)[] = ['domain', 'browserPath', 'defaultStore', 'defaultHeadless', 'defaultLimit', 'defaultTimeout'];
 
 export function loadConfig(): AmzConfig {
   try {

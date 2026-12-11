@@ -1,5 +1,8 @@
 import { chromium, type BrowserContext, type Page } from 'playwright';
+import fs from 'node:fs';
 import { CHROME_PROFILE_DIR, ensureDataDir } from '../utils/paths.js';
+import { getMarketplace } from '../core/marketplace.js';
+import { loadConfig } from '../store/config-store.js';
 
 export interface SessionOptions {
   headless?: boolean;
@@ -18,16 +21,38 @@ export async function getContext(opts: SessionOptions = {}): Promise<BrowserCont
 
   ensureDataDir();
 
-  context = await chromium.launchPersistentContext(CHROME_PROFILE_DIR, {
-    channel: 'chrome',
+  const launchOptions = {
     headless: opts.headless ?? false,
     viewport: { width: 1280, height: 900 },
+    locale: getMarketplace().locale,
     args: ['--disable-blink-features=AutomationControlled'],
     timeout: opts.timeout ?? 30000,
-  });
+  };
+
+  const browserPath = process.env.AMZ_BROWSER_PATH || loadConfig().browserPath;
+  if (browserPath) {
+    context = await chromium.launchPersistentContext(CHROME_PROFILE_DIR, { ...launchOptions, executablePath: browserPath });
+    return context;
+  }
+
+  try {
+    context = await chromium.launchPersistentContext(CHROME_PROFILE_DIR, { ...launchOptions, channel: 'chrome' });
+  } catch (err) {
+    // Google Chrome is not installed: fall back to a system Chromium.
+    const fallback = SYSTEM_CHROMIUM_PATHS.find((p) => fs.existsSync(p));
+    if (!fallback || !/not found|doesn't exist|ENOENT/i.test(String(err))) throw err;
+    context = await chromium.launchPersistentContext(CHROME_PROFILE_DIR, { ...launchOptions, executablePath: fallback });
+  }
 
   return context;
 }
+
+const SYSTEM_CHROMIUM_PATHS = [
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/snap/bin/chromium',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+];
 
 export async function getPage(opts: SessionOptions = {}): Promise<Page> {
   const ctx = await getContext(opts);
