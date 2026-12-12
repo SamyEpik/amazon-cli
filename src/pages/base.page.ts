@@ -5,6 +5,7 @@ import { SELECTORS } from '../selectors/index.js';
 import { SelectorBreakageError, AuthRequiredError } from '../errors/index.js';
 import { humanDelay } from '../browser/humanize.js';
 
+const LOGGED_OUT_GREETINGS = ['sign in', 'anmelden'];
 const CAPTCHA_WAIT_TIMEOUT = 120000; // 2 minutes to solve captcha
 
 export class BasePage {
@@ -64,10 +65,10 @@ export class BasePage {
   async isAuthenticated(): Promise<boolean> {
     try {
       const greeting = await this.getText(SELECTORS.auth.signedInGreeting, 3000);
-      if (greeting && !greeting.toLowerCase().includes('sign in')) {
-        return true;
-      }
-      return false;
+      if (!greeting) return false;
+      // Logged-out greetings: "Hello, sign in" (en), "Hallo, anmelden" (de).
+      const text = greeting.toLowerCase();
+      return !LOGGED_OUT_GREETINGS.some((s) => text.includes(s));
     } catch {
       return false;
     }
