@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import { humanDelay } from '../browser/humanize.js';
+import { amazonUrl, requireGrocery } from '../core/marketplace.js';
 
 export interface GroceryDeliveryDay {
   label: string;
@@ -27,8 +28,9 @@ export class GroceryCheckoutPage extends BasePage {
   }
 
   async startGroceryCheckout(): Promise<void> {
+    requireGrocery();
     // Navigate to cart and click the ALM (grocery) checkout button
-    await this.navigateTo('https://www.amazon.com/cart');
+    await this.navigateTo(amazonUrl('/cart'));
     await humanDelay(500, 1000);
 
     const checkoutBtn = await this.tryFindFirst(SELECTORS.groceryCheckout.checkoutButton, 5000);
@@ -37,7 +39,7 @@ export class GroceryCheckoutPage extends BasePage {
       const almBuyBox = await this.tryFindFirst(['#sc-alm-buy-box'], 2000);
       const brandId = almBuyBox ? await almBuyBox.getAttribute('data-brand-id') : null;
       if (brandId) {
-        await this.navigateTo(`https://www.amazon.com/cart/localmarket?almBrandId=${brandId}`);
+        await this.navigateTo(amazonUrl(`/cart/localmarket?almBrandId=${brandId}`));
         await humanDelay(500, 1000);
         const btn = await this.findFirst(SELECTORS.groceryCheckout.checkoutButton, 5000);
         await btn.click();

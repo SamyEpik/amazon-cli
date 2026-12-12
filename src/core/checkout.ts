@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { CartPage } from '../pages/cart.page.js';
 import { CheckoutPage, type CheckoutSummary } from '../pages/checkout.page.js';
 import { GroceryCheckoutPage, type GroceryCheckoutSummary } from '../pages/grocery-checkout.page.js';
+import { requireGrocery } from './marketplace.js';
 
 export async function getCheckoutSummary(page: Page): Promise<CheckoutSummary> {
   const checkoutPage = new CheckoutPage(page);
@@ -17,6 +18,9 @@ export async function placeOrder(page: Page, opts: {
   success: boolean;
   summary: CheckoutSummary | GroceryCheckoutSummary | null;
 }> {
+  // Grocery checkout needs Whole Foods or Amazon Fresh on this marketplace
+  if (opts.grocery) requireGrocery();
+
   const cartPage = new CartPage(page);
   const { items, groceryItems } = await cartPage.listItems();
 

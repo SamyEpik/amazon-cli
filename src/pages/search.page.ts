@@ -3,6 +3,7 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
+import { amazonUrl } from '../core/marketplace.js';
 
 export interface SearchOptions {
   sort?: string;
@@ -17,7 +18,7 @@ export class SearchPage extends BasePage {
   }
 
   async search(query: string, opts: SearchOptions = {}): Promise<Product[]> {
-    let url = `https://www.amazon.com/s?k=${encodeURIComponent(query)}`;
+    let url = amazonUrl(`/s?k=${encodeURIComponent(query)}`);
     const rhParts: string[] = [];
     if (opts.prime) rhParts.push('p_85%3A2470955011');
     if (opts.maxPrice) rhParts.push(`p_36%3A-${opts.maxPrice * 100}`);
@@ -68,7 +69,7 @@ export class SearchPage extends BasePage {
           reviewCount: reviewText ? (v => isNaN(v) ? null : v)(parseInt(reviewText.replace(/[^0-9]/g, ''))) : null,
           isPrime,
           imageUrl,
-          url: `https://www.amazon.com/dp/${asin}`,
+          url: amazonUrl(`/dp/${asin}`),
         });
       } catch {
         continue;

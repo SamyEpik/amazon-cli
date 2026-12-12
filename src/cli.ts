@@ -11,13 +11,45 @@ import { checkoutCommand } from './commands/checkout.js';
 import { grocerySearchCommand, groceryCategoriesCommand, groceryBrowseCommand, groceryAddCommand, grocerySetAddressCommand, groceryInfoCommand } from './commands/grocery.js';
 import { addressListCommand, addressSetCommand } from './commands/address.js';
 import { subscribeListCommand, subscribeInfoCommand, subscribeAddCommand } from './commands/subscribe.js';
-import { configSetCommand, configGetCommand, configListCommand } from './commands/config.js';
+import { configSetCommand, configGetCommand, configListCommand, CONFIG_KEYS } from './commands/config.js';
+import { getMarketplace, availableGroceryStores, defaultGroceryStore, groceryStoreName } from './core/marketplace.js';
 
 const program = new Command();
 
+/**
+ * Grocery help texts reflect what the active marketplace offers. They must
+ * never throw: an invalid `domain` must not break `amz config set domain ...`.
+ */
+function groceryHelp(): { group: string; store: string; checkout: string } {
+  try {
+    const mp = getMarketplace();
+    const stores = availableGroceryStores();
+    if (stores.length === 0) {
+      return {
+        group: `Whole Foods & Amazon Fresh grocery shopping (not available on ${mp.name})`,
+        store: 'Store: wholefoods or fresh (not available on this marketplace)',
+        checkout: `Checkout the grocery cart (not available on ${mp.name})`,
+      };
+    }
+    const names = stores.map(groceryStoreName).join(' & ');
+    return {
+      group: `${names} grocery shopping on ${mp.name}`,
+      store: `Store: ${stores.join(' or ')} (default: ${defaultGroceryStore()})`,
+      checkout: `Checkout the ${names} cart`,
+    };
+  } catch {
+    return {
+      group: 'Whole Foods & Amazon Fresh grocery shopping',
+      store: 'Store: wholefoods or fresh',
+      checkout: 'Checkout Whole Foods / Amazon Fresh cart',
+    };
+  }
+}
+const GROCERY_HELP = groceryHelp();
+
 program
   .name('amz')
-  .description('Amazon shopping CLI')
+  .description('Amazon shopping CLI (marketplace: AMAZON_DOMAIN env var or `amz config set domain`, default amazon.de)')
   .version('2.0.0')
   .option('--headed', 'Run browser in headed mode (default)', true)
   .option('--headless', 'Run browser in headless mode')
@@ -290,7 +322,7 @@ orders
   });
 
 // amz grocery
-const grocery = program.command('grocery').description('Whole Foods & Amazon Fresh grocery shopping');
+const grocery = program.command('grocery').description(GROCERY_HELP.group);
 
 grocery
   .command('setaddress <query>')
@@ -317,7 +349,7 @@ grocery
 grocery
   .command('search <query>')
   .description('Search grocery items')
-  .option('--store <store>', 'Store: wholefoods or fresh (default: wholefoods)')
+  .option('--store <store>', GROCERY_HELP.store)
   .option('--limit <n>', 'Number of results', parseInt)
   .option('--add', 'Interactive: select results to add to cart')
   .option('--pickup', 'Add items for pickup instead of delivery')
@@ -333,7 +365,7 @@ grocery
 grocery
   .command('categories')
   .description('List grocery categories')
-  .option('--store <store>', 'Store: wholefoods or fresh (default: wholefoods)')
+  .option('--store <store>', GROCERY_HELP.store)
   .action(async (opts) => {
     try {
       const g = getGlobalOpts();
@@ -346,7 +378,7 @@ grocery
 grocery
   .command('browse <category>')
   .description('Browse a grocery category')
-  .option('--store <store>', 'Store: wholefoods or fresh (default: wholefoods)')
+  .option('--store <store>', GROCERY_HELP.store)
   .option('--limit <n>', 'Number of results', parseInt)
   .option('--add', 'Interactive: select results to add to cart')
   .option('--pickup', 'Add items for pickup instead of delivery')
@@ -438,7 +470,7 @@ program
   .command('checkout')
   .description('Checkout cart')
   .option('--dry-run', 'Show summary without purchasing')
-  .option('--grocery', 'Checkout Whole Foods / Amazon Fresh cart')
+  .option('--grocery', GROCERY_HELP.checkout)
   .option('--slot <index>', 'Select delivery slot by index', parseInt)
   .action(async (opts) => {
     try {
@@ -453,7 +485,7 @@ const config = program.command('config').description('Manage CLI configuration')
 
 config
   .command('set <key> <value>')
-  .description('Set a config value (keys: defaultStore, defaultHeadless, defaultLimit, defaultTimeout)')
+  .description(`Set a config value (keys: ${CONFIG_KEYS.join(', ')})`)
   .action((key, value) => {
     try {
       configSetCommand(key, value);
@@ -475,7 +507,7 @@ config
 
 config
   .command('list')
-  .description('List all config values')
+  .description('List all config values and the active marketplace')
   .action(() => {
     try {
       configListCommand();

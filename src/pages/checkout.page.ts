@@ -4,6 +4,7 @@ import { SELECTORS } from '../selectors/index.js';
 import type { DeliverySlot } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
 import { AmzError } from '../errors/index.js';
+import { amazonUrl, getMarketplace } from '../core/marketplace.js';
 
 export interface CheckoutSummary {
   address: string | null;
@@ -17,7 +18,7 @@ export class CheckoutPage extends BasePage {
   }
 
   async startCheckout(): Promise<void> {
-    await this.navigateTo('https://www.amazon.com/cart');
+    await this.navigateTo(amazonUrl('/cart'));
     await humanDelay(500, 1000);
 
     const ptcBtn = await this.findFirst(SELECTORS.cart.proceedToCheckout);
@@ -28,7 +29,7 @@ export class CheckoutPage extends BasePage {
     // Detect payment method issues
     const url = this.page.url();
     if (url.includes('/payment-select') || url.includes('payment-method') || url.includes('/pp/payselect')) {
-      throw new AmzError('Payment method requires attention — please update it on Amazon.com before checking out.');
+      throw new AmzError(`Payment method requires attention — please update it on ${getMarketplace().name} before checking out.`);
     }
   }
 

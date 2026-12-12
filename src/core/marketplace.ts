@@ -1,5 +1,6 @@
 import { loadConfig } from '../store/config-store.js';
 import { AmzError } from '../errors/index.js';
+import type { GroceryStore } from '../pages/grocery.page.js';
 
 export type MarketplaceFeature = 'wholeFoods' | 'fresh' | 'subscribeAndSave';
 
@@ -139,4 +140,65 @@ export function hasFeature(feature: MarketplaceFeature): boolean {
 export function requireFeature(feature: MarketplaceFeature): void {
   const mp = getMarketplace();
   if (!mp.features[feature]) throw new FeatureUnavailableError(feature, mp);
+}
+
+// --- Grocery (Whole Foods / Amazon Fresh) ---
+
+/** Marketplace feature behind each grocery store id used by `--store` / `defaultStore`. */
+export const GROCERY_STORE_FEATURES: Record<GroceryStore, MarketplaceFeature> = {
+  wholefoods: 'wholeFoods',
+  fresh: 'fresh',
+};
+
+/** Thrown when no grocery store at all is available on the active marketplace. */
+export class GroceryUnavailableError extends FeatureUnavailableError {
+  constructor(marketplace: Marketplace) {
+    super('wholeFoods', marketplace);
+    this.message = `Grocery shopping (Whole Foods, Amazon Fresh) is not available on ${marketplace.name}.`;
+    this.name = 'GroceryUnavailableError';
+  }
+}
+
+/** Display name of a grocery store, e.g. "Whole Foods". */
+export function groceryStoreName(store: GroceryStore): string {
+  return FEATURE_NAMES[GROCERY_STORE_FEATURES[store]];
+}
+
+/** Grocery stores enabled on the active marketplace, in preference order. */
+export function availableGroceryStores(): GroceryStore[] {
+  return (Object.keys(GROCERY_STORE_FEATURES) as GroceryStore[]).filter((s) => hasFeature(GROCERY_STORE_FEATURES[s]));
+}
+
+/** True if at least one grocery store (Whole Foods or Amazon Fresh) is available. */
+export function hasGroceryFeature(): boolean {
+  return availableGroceryStores().length > 0;
+}
+
+/**
+ * Store used when none is given: the first available one, else "wholefoods"
+ * (so that requireGroceryStore() reports a clear error).
+ */
+export function defaultGroceryStore(): GroceryStore {
+  return availableGroceryStores()[0] ?? 'wholefoods';
+}
+
+/** Throws FeatureUnavailableError if the grocery store is not available on the active marketplace. */
+export function requireGroceryStore(store: GroceryStore): void {
+  const feature = GROCERY_STORE_FEATURES[store];
+  if (!feature) {
+    throw new AmzError(`Invalid grocery store "${store}". Must be one of: ${Object.keys(GROCERY_STORE_FEATURES).join(', ')}.`);
+  }
+  requireFeature(feature);
+}
+
+/** Throws GroceryUnavailableError if no grocery store is available on the active marketplace. */
+export function requireGrocery(): void {
+  if (!hasGroceryFeature()) throw new GroceryUnavailableError(getMarketplace());
+}
+
+/** Where the active marketplace setting comes from. */
+export function marketplaceSource(): 'env' | 'config' | 'default' {
+  if (process.env.AMAZON_DOMAIN) return 'env';
+  if (loadConfig().domain) return 'config';
+  return 'default';
 }

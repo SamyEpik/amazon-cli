@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { GroceryPage } from '../pages/grocery.page.js';
 import { humanDelay } from '../browser/humanize.js';
+import { amazonUrl } from './marketplace.js';
 
 export interface AddressInfo {
   lines: string[];
@@ -8,7 +9,7 @@ export interface AddressInfo {
 }
 
 export async function listAddresses(page: Page): Promise<AddressInfo[]> {
-  await page.goto('https://www.amazon.com/a/addresses', { waitUntil: 'domcontentloaded' });
+  await page.goto(amazonUrl('/a/addresses'), { waitUntil: 'domcontentloaded' });
   await humanDelay(1000, 2000);
 
   const cards = page.locator('#ya-myab-display-address-block .address-column');

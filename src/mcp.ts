@@ -13,6 +13,8 @@ import { listAddresses, setAddress } from './core/address.js';
 import { loadConfig, setConfigValue, getConfigValue } from './core/config.js';
 import { getCheckoutSummary, placeOrder } from './core/checkout.js';
 import { LoginPage } from './pages/login.page.js';
+import { getMarketplace, availableGroceryStores, defaultGroceryStore, groceryStoreName, requireGrocery, requireGroceryStore } from './core/marketplace.js';
+import type { GroceryStore } from './pages/grocery.page.js';
 import type { ApiResponse } from './core/types.js';
 import type { Staple } from './models/product.js';
 
@@ -41,9 +43,40 @@ function mcpResult(result: ApiResponse<unknown>) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
 }
 
+/**
+ * Runs a marketplace feature check before any browser is launched. Returns a
+ * tool error result (isError) if the check throws, e.g. FeatureUnavailableError
+ * "Whole Foods is not available on Amazon.de.", otherwise null.
+ */
+function featureGate(check: () => void) {
+  try {
+    check();
+    return null;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const code = err instanceof Error ? err.name : 'UnknownError';
+    return { ...mcpResult({ success: false, data: null, error: { code, message } }), isError: true };
+  }
+}
+
+/** Marketplace-aware text for tool descriptions. Never throws (an invalid domain is reported when a tool runs). */
+function describeMarketplace(): { name: string; grocery: string } {
+  try {
+    const mp = getMarketplace();
+    const stores = availableGroceryStores();
+    const grocery = stores.length > 0
+      ? `${stores.map(groceryStoreName).join(' or ')} (store: ${stores.join(' | ')}, default ${defaultGroceryStore()})`
+      : `Whole Foods / Amazon Fresh (NOT available on ${mp.name}: the tool returns an error)`;
+    return { name: mp.name, grocery };
+  } catch {
+    return { name: 'Amazon', grocery: 'Whole Foods / Amazon Fresh' };
+  }
+}
+const MP = describeMarketplace();
+
 // --- Search & Products ---
 
-server.tool('search_products', 'Search Amazon products',
+server.tool('search_products', `Search products on ${MP.name}`,
   { query: z.string(), sort: z.string().optional(), prime: z.boolean().optional(), maxPrice: z.number().optional(), limit: z.number().optional() },
   async (args) => mcpResult(await withMcpSession(p => searchProducts(p, args.query, { sort: args.sort, prime: args.prime, maxPrice: args.maxPrice, limit: args.limit ?? 10 })))
 );
@@ -82,9 +115,10 @@ server.tool('clear_cart', 'Clear all items from cart',
 
 // --- Checkout ---
 
-server.tool('checkout', 'Checkout the cart. Dry run by default for safety.',
+server.tool('checkout', `Checkout the cart on ${MP.name}. Dry run by default for safety. grocery=true checks out the ${MP.grocery} cart.`,
   { dryRun: z.boolean().optional(), grocery: z.boolean().optional(), slot: z.number().optional() },
-  async (args) => mcpResult(await withMcpSession(p => placeOrder(p, { dryRun: args.dryRun ?? true, grocery: args.grocery, slot: args.slot })))
+  async (args) => (args.grocery && featureGate(requireGrocery))
+    || mcpResult(await withMcpSession(p => placeOrder(p, { dryRun: args.dryRun ?? true, grocery: args.grocery, slot: args.slot })))
 );
 
 // --- Orders ---
@@ -121,39 +155,54 @@ server.tool('return_order', 'Initiate a return for an order',
 
 // --- Grocery ---
 
-server.tool('grocery_search', 'Search grocery items on Whole Foods or Amazon Fresh',
+// Each grocery tool checks the marketplace feature flags first and returns a
+// tool error without launching the browser if the store is not available.
+
+server.tool('grocery_search', `Search grocery items on ${MP.grocery}`,
   { query: z.string(), store: z.enum(['wholefoods', 'fresh']).optional(), limit: z.number().optional() },
-  async (args) => mcpResult(await withMcpSession(p => grocerySearch(p, args.query, args.store ?? 'wholefoods', args.limit ?? 10)))
+  async (args) => {
+    const store: GroceryStore = args.store ?? defaultGroceryStore();
+    return featureGate(() => requireGroceryStore(store))
+      || mcpResult(await withMcpSession(p => grocerySearch(p, args.query, store, args.limit ?? 10)));
+  }
 );
 
-server.tool('grocery_categories', 'List grocery categories',
+server.tool('grocery_categories', `List grocery categories of ${MP.grocery}`,
   { store: z.enum(['wholefoods', 'fresh']).optional() },
-  async (args) => mcpResult(await withMcpSession(p => groceryCategories(p, args.store ?? 'wholefoods')))
+  async (args) => {
+    const store: GroceryStore = args.store ?? defaultGroceryStore();
+    return featureGate(() => requireGroceryStore(store))
+      || mcpResult(await withMcpSession(p => groceryCategories(p, store)));
+  }
 );
 
-server.tool('grocery_browse', 'Browse a grocery category by URL',
+server.tool('grocery_browse', `Browse a grocery category by URL (${MP.grocery})`,
   { categoryUrl: z.string(), limit: z.number().optional() },
-  async (args) => mcpResult(await withMcpSession(p => groceryBrowse(p, args.categoryUrl, args.limit ?? 10)))
+  async (args) => featureGate(requireGrocery)
+    || mcpResult(await withMcpSession(p => groceryBrowse(p, args.categoryUrl, args.limit ?? 10)))
 );
 
-server.tool('grocery_add', 'Add a grocery item to cart',
+server.tool('grocery_add', `Add a grocery item to cart (${MP.grocery})`,
   { asin: z.string(), quantity: z.number().optional(), mode: z.enum(['delivery', 'pickup']).optional() },
-  async (args) => mcpResult(await withMcpSession(p => groceryAdd(p, args.asin, args.quantity ?? 1, args.mode ?? 'delivery')))
+  async (args) => featureGate(requireGrocery)
+    || mcpResult(await withMcpSession(p => groceryAdd(p, args.asin, args.quantity ?? 1, args.mode ?? 'delivery')))
 );
 
-server.tool('grocery_set_address', 'Set delivery address for grocery orders',
+server.tool('grocery_set_address', `Set delivery address for grocery orders (${MP.grocery})`,
   { query: z.string() },
-  async (args) => mcpResult(await withMcpSession(p => grocerySetAddress(p, args.query)))
+  async (args) => featureGate(requireGrocery)
+    || mcpResult(await withMcpSession(p => grocerySetAddress(p, args.query)))
 );
 
-server.tool('grocery_info', 'Check delivery/pickup availability for a grocery item',
+server.tool('grocery_info', `Check delivery/pickup availability for a grocery item (${MP.grocery})`,
   { asin: z.string() },
-  async (args) => mcpResult(await withMcpSession(p => groceryInfo(p, args.asin)))
+  async (args) => featureGate(requireGrocery)
+    || mcpResult(await withMcpSession(p => groceryInfo(p, args.asin)))
 );
 
 // --- Subscriptions ---
 
-server.tool('list_subscriptions', 'List active Subscribe & Save subscriptions',
+server.tool('list_subscriptions', `List active Subscribe & Save subscriptions on ${MP.name}`,
   {},
   async () => mcpResult(await withMcpSession(p => listSubscriptions(p)))
 );
@@ -248,12 +297,12 @@ server.tool('get_config', 'Get configuration values',
   }
 );
 
-server.tool('set_config', 'Set a configuration value',
+server.tool('set_config', 'Set a configuration value (keys: domain, browserPath, defaultStore, defaultHeadless, defaultLimit, defaultTimeout). A domain change takes effect after the MCP server restarts.',
   { key: z.string(), value: z.string() },
   async (args) => {
     try {
-      setConfigValue(args.key, args.value);
-      return mcpResult({ success: true, data: { [args.key]: args.value }, error: null });
+      const stored = setConfigValue(args.key, args.value);
+      return mcpResult({ success: true, data: { [args.key]: stored }, error: null });
     } catch (err) {
       return mcpResult({ success: false, data: null, error: { code: 'InvalidKey', message: err instanceof Error ? err.message : String(err) } });
     }
@@ -262,7 +311,7 @@ server.tool('set_config', 'Set a configuration value',
 
 // --- Login ---
 
-server.tool('login', 'Log in to Amazon (opens headed browser for manual login)',
+server.tool('login', `Log in to ${MP.name} (opens headed browser for manual login)`,
   {},
   async () => {
     return mcpResult(await withMcpSession(async (page) => {

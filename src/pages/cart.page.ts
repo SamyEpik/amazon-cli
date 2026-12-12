@@ -3,6 +3,7 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { CartItem } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
+import { amazonUrl, hasGroceryFeature } from '../core/marketplace.js';
 
 export interface CartContents {
   items: CartItem[];
@@ -17,7 +18,7 @@ export class CartPage extends BasePage {
   }
 
   async navigateToCart(): Promise<void> {
-    await this.navigateTo('https://www.amazon.com/cart');
+    await this.navigateTo(amazonUrl('/cart'));
     await humanDelay(500, 1500);
   }
 
@@ -29,7 +30,10 @@ export class CartPage extends BasePage {
     const subtotalText = await this.getText(SELECTORS.cart.cartSubtotal, 3000);
 
     // Check for Whole Foods / Amazon Fresh collapsed cart section
-    const almSection = await this.tryFindFirst(['[id*="sc-localmarket-cart"]'], 2000);
+    // (skipped on marketplaces without a grocery store, e.g. Amazon.de)
+    const almSection = hasGroceryFeature()
+      ? await this.tryFindFirst(['[id*="sc-localmarket-cart"]'], 2000)
+      : null;
     let groceryItems: CartItem[] = [];
     let grocerySubtotal: number | null = null;
 
@@ -40,7 +44,7 @@ export class CartPage extends BasePage {
 
       if (brandId) {
         // Navigate to the localmarket cart to get WF/Fresh items
-        await this.navigateTo(`https://www.amazon.com/cart/localmarket?almBrandId=${brandId}`);
+        await this.navigateTo(amazonUrl(`/cart/localmarket?almBrandId=${brandId}`));
         await humanDelay(500, 1500);
         groceryItems = await this.parseCartItems();
         const grocerySubtotalText = await this.getText(SELECTORS.cart.cartSubtotal, 3000);
@@ -54,6 +58,13 @@ export class CartPage extends BasePage {
       groceryItems,
       grocerySubtotal,
     };
+  }
+
+  /** Brand id of the Whole Foods / Fresh (localmarket) cart, or null. No probe if the marketplace has no grocery store. */
+  private async getGroceryBrandId(): Promise<string | null> {
+    if (!hasGroceryFeature()) return null;
+    const almBuyBox = await this.tryFindFirst(['#sc-alm-buy-box'], 2000);
+    return almBuyBox ? await almBuyBox.getAttribute('data-brand-id') : null;
   }
 
   private async parseCartItems(): Promise<CartItem[]> {
@@ -92,10 +103,9 @@ export class CartPage extends BasePage {
     if (await this.updateQtyOnCurrentPage(asin, quantity)) return true;
 
     // Try WF/Fresh cart
-    const almBuyBox = await this.tryFindFirst(['#sc-alm-buy-box'], 2000);
-    const brandId = almBuyBox ? await almBuyBox.getAttribute('data-brand-id') : null;
+    const brandId = await this.getGroceryBrandId();
     if (brandId) {
-      await this.navigateTo(`https://www.amazon.com/cart/localmarket?almBrandId=${brandId}`);
+      await this.navigateTo(amazonUrl(`/cart/localmarket?almBrandId=${brandId}`));
       await humanDelay(500, 1500);
       if (await this.updateQtyOnCurrentPage(asin, quantity)) return true;
     }
@@ -133,10 +143,9 @@ export class CartPage extends BasePage {
     if (await this.removeFromCurrentPage(asin)) return true;
 
     // Try WF/Fresh cart
-    const almBuyBox = await this.tryFindFirst(['#sc-alm-buy-box'], 2000);
-    const brandId = almBuyBox ? await almBuyBox.getAttribute('data-brand-id') : null;
+    const brandId = await this.getGroceryBrandId();
     if (brandId) {
-      await this.navigateTo(`https://www.amazon.com/cart/localmarket?almBrandId=${brandId}`);
+      await this.navigateTo(amazonUrl(`/cart/localmarket?almBrandId=${brandId}`));
       await humanDelay(500, 1500);
       if (await this.removeFromCurrentPage(asin)) return true;
     }
@@ -165,10 +174,9 @@ export class CartPage extends BasePage {
     totalRemoved += await this.clearCurrentPage();
 
     // Clear WF/Fresh cart if present
-    const almBuyBox = await this.tryFindFirst(['#sc-alm-buy-box'], 2000);
-    const brandId = almBuyBox ? await almBuyBox.getAttribute('data-brand-id') : null;
+    const brandId = await this.getGroceryBrandId();
     if (brandId) {
-      await this.navigateTo(`https://www.amazon.com/cart/localmarket?almBrandId=${brandId}`);
+      await this.navigateTo(amazonUrl(`/cart/localmarket?almBrandId=${brandId}`));
       await humanDelay(500, 1500);
       totalRemoved += await this.clearCurrentPage();
     }

@@ -4,6 +4,7 @@ import { GroceryPage, type GroceryStore, type FulfillmentMode } from '../pages/g
 import { formatProductTable, formatJson } from '../ui/formatters.js';
 import { selectProducts } from '../ui/prompts.js';
 import { validateAsin } from '../utils/validate.js';
+import { defaultGroceryStore, groceryStoreName, requireGrocery, requireGroceryStore } from '../core/marketplace.js';
 
 const VALID_STORES: GroceryStore[] = ['wholefoods', 'fresh'];
 
@@ -19,16 +20,22 @@ interface GroceryAddOpts extends SessionOptions {
   pickup?: boolean;
 }
 
+/**
+ * Validates the store and checks that the active marketplace offers it.
+ * Throws FeatureUnavailableError before any browser is launched.
+ */
 function validateStore(store: string | undefined): GroceryStore {
-  const value = store ?? 'wholefoods';
+  const value = store ?? defaultGroceryStore();
   if (!VALID_STORES.includes(value as GroceryStore)) {
     console.error(pc.red(`\n  Invalid store "${value}". Must be one of: ${VALID_STORES.join(', ')}\n`));
     process.exit(1);
   }
+  requireGroceryStore(value as GroceryStore);
   return value as GroceryStore;
 }
 
 export async function grocerySetAddressCommand(query: string, opts: SessionOptions): Promise<void> {
+  requireGrocery();
   await withSession(opts, async (page) => {
     const groceryPage = new GroceryPage(page);
 
@@ -38,13 +45,14 @@ export async function grocerySetAddressCommand(query: string, opts: SessionOptio
     if (success) {
       console.log(pc.green(`  Delivery address updated!\n`));
     } else {
-      console.log(pc.yellow(`  Could not find address matching "${query}". Check your saved addresses on Amazon.\n`));
+      console.log(pc.yellow(`  Could not find address matching "${query}". Check your saved addresses in your Amazon account.\n`));
     }
   });
 }
 
 export async function groceryInfoCommand(asin: string, opts: SessionOptions): Promise<void> {
   validateAsin(asin);
+  requireGrocery();
   await withSession(opts, async (page) => {
     const groceryPage = new GroceryPage(page);
 
@@ -69,7 +77,7 @@ export async function grocerySearchCommand(query: string, opts: GrocerySearchOpt
     const groceryPage = new GroceryPage(page);
     const mode: FulfillmentMode = opts.pickup ? 'pickup' : 'delivery';
 
-    if (!isJson) console.log(pc.dim(`\n  Searching ${store === 'wholefoods' ? 'Whole Foods' : 'Amazon Fresh'} for "${query}"...\n`));
+    if (!isJson) console.log(pc.dim(`\n  Searching ${groceryStoreName(store)} for "${query}"...\n`));
     const products = await groceryPage.search(query, store, opts.limit ?? 10);
 
     if (isJson) {
@@ -105,7 +113,7 @@ export async function groceryCategoriesCommand(opts: GrocerySearchOpts): Promise
   await withSession(opts, async (page) => {
     const groceryPage = new GroceryPage(page);
 
-    if (!isJson) console.log(pc.dim(`\n  Loading ${store === 'wholefoods' ? 'Whole Foods' : 'Amazon Fresh'} categories...\n`));
+    if (!isJson) console.log(pc.dim(`\n  Loading ${groceryStoreName(store)} categories...\n`));
     const categories = await groceryPage.getCategories(store);
 
     if (isJson) {
@@ -171,6 +179,7 @@ export async function groceryBrowseCommand(category: string, opts: GrocerySearch
 
 export async function groceryAddCommand(asin: string, qty: string | undefined, opts: GroceryAddOpts): Promise<void> {
   validateAsin(asin);
+  requireGrocery();
   await withSession(opts, async (page) => {
     const groceryPage = new GroceryPage(page);
     const quantity = qty ? parseInt(qty) : 1;

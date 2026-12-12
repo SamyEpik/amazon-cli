@@ -3,6 +3,7 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
+import { absoluteUrl, amazonUrl } from '../core/marketplace.js';
 
 export type GroceryStore = 'wholefoods' | 'fresh';
 export type FulfillmentMode = 'delivery' | 'pickup';
@@ -42,7 +43,7 @@ export class GroceryPage extends BasePage {
   }
 
   async setAddress(addressQuery: string): Promise<boolean> {
-    await this.navigateTo('https://www.amazon.com');
+    await this.navigateTo(amazonUrl());
     await humanDelay(500, 1000);
 
     // Open location popover
@@ -74,7 +75,7 @@ export class GroceryPage extends BasePage {
   }
 
   async getDeliveryInfo(asin: string): Promise<DeliveryInfo> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(1000, 2000);
 
     const location = await this.getText(SELECTORS.grocery.locationText, 3000);
@@ -96,7 +97,7 @@ export class GroceryPage extends BasePage {
 
   async search(query: string, store: GroceryStore = 'wholefoods', limit = 10): Promise<Product[]> {
     const storeIndex = store === 'wholefoods' ? 'wholefoods' : 'amazonfresh';
-    const url = `https://www.amazon.com/s?k=${encodeURIComponent(query)}&i=${storeIndex}`;
+    const url = amazonUrl(`/s?k=${encodeURIComponent(query)}&i=${storeIndex}`);
     await this.navigateTo(url);
     await humanDelay(1000, 2000);
 
@@ -112,11 +113,11 @@ export class GroceryPage extends BasePage {
     if (store === 'wholefoods') {
       return WHOLE_FOODS_CATEGORIES.map((name) => ({
         name,
-        url: `https://www.amazon.com/s?k=${encodeURIComponent(name.toLowerCase())}&i=wholefoods`,
+        url: amazonUrl(`/s?k=${encodeURIComponent(name.toLowerCase())}&i=wholefoods`),
       }));
     }
 
-    await this.navigateTo('https://www.amazon.com/alm/storefront?almBrandId=QW1hem9uIEZyZXNo');
+    await this.navigateTo(amazonUrl('/alm/storefront?almBrandId=QW1hem9uIEZyZXNo'));
     await humanDelay(1000, 2000);
 
     const links = this.page.locator(SELECTORS.grocery.categoryLinks[0]);
@@ -129,7 +130,7 @@ export class GroceryPage extends BasePage {
       if (name && name.trim() && href) {
         categories.push({
           name: name.trim(),
-          url: href.startsWith('http') ? href : `https://www.amazon.com${href}`,
+          url: absoluteUrl(href),
         });
       }
     }
@@ -144,7 +145,7 @@ export class GroceryPage extends BasePage {
   }
 
   async addToCart(asin: string, quantity = 1, mode: FulfillmentMode = 'delivery'): Promise<boolean> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(500, 1000);
 
     // Select delivery or pickup tab
@@ -229,7 +230,7 @@ export class GroceryPage extends BasePage {
           reviewCount: reviewText ? (v => isNaN(v) ? null : v)(parseInt(reviewText.replace(/[^0-9]/g, ''))) : null,
           isPrime,
           imageUrl,
-          url: `https://www.amazon.com/dp/${asin}`,
+          url: amazonUrl(`/dp/${asin}`),
         });
       } catch {
         continue;

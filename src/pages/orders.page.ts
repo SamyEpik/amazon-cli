@@ -3,6 +3,7 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { Order } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
+import { absoluteUrl, amazonUrl } from '../core/marketplace.js';
 
 export class OrdersPage extends BasePage {
   constructor(page: Page) {
@@ -17,7 +18,7 @@ export class OrdersPage extends BasePage {
       'all': 'archived',
     };
 
-    let url = 'https://www.amazon.com/gp/your-account/order-history';
+    let url = amazonUrl('/gp/your-account/order-history');
     const filterVal = periodMap[period];
     if (filterVal) url += `?timeFilter=${filterVal}`;
 
@@ -29,7 +30,7 @@ export class OrdersPage extends BasePage {
   }
 
   async getOrderDetail(orderId: string): Promise<Order | null> {
-    await this.navigateTo(`https://www.amazon.com/gp/your-account/order-details?orderID=${orderId}`);
+    await this.navigateTo(amazonUrl(`/gp/your-account/order-details?orderID=${orderId}`));
     await this.checkAuth();
     await humanDelay(1000, 2000);
 
@@ -46,7 +47,7 @@ export class OrdersPage extends BasePage {
     if ((await trackingLink.count()) > 0) {
       const href = await trackingLink.getAttribute('href').catch(() => null);
       if (href) {
-        trackingUrl = href.startsWith('http') ? href : `https://www.amazon.com${href}`;
+        trackingUrl = absoluteUrl(href);
       }
     }
 
@@ -99,7 +100,7 @@ export class OrdersPage extends BasePage {
         if ((await trackingLink.count()) > 0) {
           const href = await trackingLink.getAttribute('href').catch(() => null);
           if (href) {
-            trackingUrl = href.startsWith('http') ? href : `https://www.amazon.com${href}`;
+            trackingUrl = absoluteUrl(href);
           }
         }
 
@@ -127,7 +128,7 @@ export class OrdersPage extends BasePage {
   }
 
   async getOrderItems(orderId: string): Promise<{ title: string; asin: string | null }[]> {
-    await this.navigateTo(`https://www.amazon.com/gp/your-account/order-details?orderID=${orderId}`);
+    await this.navigateTo(amazonUrl(`/gp/your-account/order-details?orderID=${orderId}`));
     await this.checkAuth();
     await humanDelay(1000, 2000);
 
@@ -162,7 +163,7 @@ export class OrdersPage extends BasePage {
   }
 
   async cancelOrder(orderId: string): Promise<boolean> {
-    await this.navigateTo(`https://www.amazon.com/gp/your-account/order-details?orderID=${orderId}`);
+    await this.navigateTo(amazonUrl(`/gp/your-account/order-details?orderID=${orderId}`));
     await this.checkAuth();
     await humanDelay(1000, 2000);
 
@@ -178,7 +179,7 @@ export class OrdersPage extends BasePage {
   }
 
   async initiateReturn(orderId: string): Promise<boolean> {
-    await this.navigateTo(`https://www.amazon.com/gp/your-account/order-details?orderID=${orderId}`);
+    await this.navigateTo(amazonUrl(`/gp/your-account/order-details?orderID=${orderId}`));
     await this.checkAuth();
     await humanDelay(1000, 2000);
 

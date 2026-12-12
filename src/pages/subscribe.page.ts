@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import { humanDelay } from '../browser/humanize.js';
+import { amazonUrl } from '../core/marketplace.js';
 
 export interface Subscription {
   title: string;
@@ -23,7 +24,7 @@ export class SubscribePage extends BasePage {
   }
 
   async listSubscriptions(): Promise<Subscription[]> {
-    await this.navigateTo('https://www.amazon.com/auto-deliveries');
+    await this.navigateTo(amazonUrl('/auto-deliveries'));
     await this.checkAuth();
     await humanDelay(1000, 2000);
 
@@ -49,7 +50,7 @@ export class SubscribePage extends BasePage {
   }
 
   async getProductSnsInfo(asin: string): Promise<SnsProductInfo> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(500, 1000);
 
     const snsBadge = await this.tryFindFirst(SELECTORS.subscribeAndSave.snsBadge, 3000);
@@ -75,7 +76,7 @@ export class SubscribePage extends BasePage {
   }
 
   async subscribeToProduct(asin: string, frequencyIndex = 0): Promise<boolean> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(500, 1000);
 
     // Check the S&S checkbox

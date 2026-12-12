@@ -4,6 +4,7 @@ import { SELECTORS } from '../selectors/index.js';
 import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
 import { ItemUnavailableError } from '../errors/index.js';
+import { amazonUrl } from '../core/marketplace.js';
 
 export class ProductPage extends BasePage {
   constructor(page: Page) {
@@ -11,7 +12,7 @@ export class ProductPage extends BasePage {
   }
 
   async getProduct(asin: string): Promise<Product> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(500, 1500);
 
     const title = await this.getText(SELECTORS.product.title);
@@ -32,12 +33,12 @@ export class ProductPage extends BasePage {
       reviewCount: reviewText ? parseInt(reviewText.replace(/[^0-9]/g, '')) || null : null,
       isPrime,
       imageUrl,
-      url: `https://www.amazon.com/dp/${asin}`,
+      url: amazonUrl(`/dp/${asin}`),
     };
   }
 
   async addToCart(asin: string, quantity = 1): Promise<boolean> {
-    await this.navigateTo(`https://www.amazon.com/dp/${asin}`);
+    await this.navigateTo(amazonUrl(`/dp/${asin}`));
     await humanDelay(500, 1000);
 
     if (quantity > 1) {

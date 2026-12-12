@@ -12,6 +12,17 @@ export { listAddresses, setAddress } from './core/address.js';
 export { loadConfig, saveConfig, setConfigValue, getConfigValue } from './core/config.js';
 export { getCheckoutSummary, placeOrder } from './core/checkout.js';
 
+// Marketplace (amazon.de by default; AMAZON_DOMAIN env var or `domain` config key)
+export {
+  getMarketplace, resolveMarketplace, normalizeDomain, resetMarketplace, marketplaceSource,
+  amazonUrl, absoluteUrl, signInUrl, isMarketplaceUrl,
+  hasFeature, requireFeature, hasGroceryFeature, requireGrocery, requireGroceryStore,
+  availableGroceryStores, defaultGroceryStore, groceryStoreName,
+  MARKETPLACES, DEFAULT_DOMAIN, GROCERY_STORE_FEATURES,
+  FeatureUnavailableError, UnsupportedMarketplaceError, GroceryUnavailableError,
+} from './core/marketplace.js';
+export type { Marketplace, MarketplaceFeature } from './core/marketplace.js';
+
 // Session management
 export { getPage, getContext, closeSession, withSession } from './browser/session.js';
 export type { SessionOptions } from './browser/session.js';

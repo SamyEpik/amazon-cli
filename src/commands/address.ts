@@ -4,6 +4,7 @@ import { GroceryPage } from '../pages/grocery.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import { humanDelay } from '../browser/humanize.js';
 import { formatJson } from '../ui/formatters.js';
+import { amazonUrl } from '../core/marketplace.js';
 
 interface AddressListOpts extends SessionOptions {
   output?: string;
@@ -14,7 +15,7 @@ export async function addressListCommand(opts: AddressListOpts): Promise<void> {
   await withSession(opts, async (page) => {
     if (!isJson) console.log(pc.dim('\n  Loading addresses...\n'));
 
-    await page.goto('https://www.amazon.com/a/addresses', { waitUntil: 'domcontentloaded' });
+    await page.goto(amazonUrl('/a/addresses'), { waitUntil: 'domcontentloaded' });
     await humanDelay(1000, 2000);
 
     const cards = page.locator('#ya-myab-display-address-block .address-column');

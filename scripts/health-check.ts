@@ -21,6 +21,7 @@ import { listSubscriptions } from '../src/core/subscribe.js';
 import { listAddresses } from '../src/core/address.js';
 import { listStaples } from '../src/core/staples.js';
 import { loadConfig } from '../src/core/config.js';
+import { getMarketplace, hasGroceryFeature, defaultGroceryStore } from '../src/core/marketplace.js';
 import pc from 'picocolors';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,12 +33,19 @@ const LOG_FILE = path.join(LOG_DIR, `health-${new Date().toISOString().slice(0, 
 interface TestResult {
   name: string;
   passed: boolean;
+  skipped?: boolean;
   duration: number;
   error?: string;
   details?: string;
 }
 
 const results: TestResult[] = [];
+
+/** Record a test as skipped (counts as neither passed nor failed). */
+function skipTest(name: string, reason: string): void {
+  results.push({ name, passed: true, skipped: true, duration: 0, details: reason });
+  console.log(`  ${pc.yellow('SKIP')} ${name} ${pc.dim(`(${reason})`)}`);
+}
 
 async function runTest(name: string, fn: () => Promise<string | void>): Promise<void> {
   const start = Date.now();
@@ -57,7 +65,7 @@ async function runTest(name: string, fn: () => Promise<string | void>): Promise<
 
 async function main() {
   console.log(pc.bold('\n  Amazon CLI Health Check'));
-  console.log(pc.dim(`  ${new Date().toISOString()}\n`));
+  console.log(pc.dim(`  ${new Date().toISOString()} - ${getMarketplace().name}\n`));
 
   // Use headed mode - Amazon blocks headless access to account pages
   const page = await getPage({ headless: false });
@@ -96,12 +104,16 @@ async function main() {
     return `${orders.length} orders`;
   });
 
-  // 5. Grocery categories
-  await runTest('grocery categories', async () => {
-    const cats = await groceryCategories(page, 'wholefoods');
-    if (cats.length === 0) throw new Error('No grocery categories found');
-    return `${cats.length} categories`;
-  });
+  // 5. Grocery categories (skipped where the marketplace has no Whole Foods / Fresh)
+  if (hasGroceryFeature()) {
+    await runTest('grocery categories', async () => {
+      const cats = await groceryCategories(page, defaultGroceryStore());
+      if (cats.length === 0) throw new Error('No grocery categories found');
+      return `${cats.length} categories`;
+    });
+  } else {
+    skipTest('grocery categories', `grocery not available on ${getMarketplace().name}`);
+  }
 
   // 6. Addresses (may return 0 if selectors changed - warn but don't fail)
   await runTest('address list', async () => {
@@ -133,13 +145,14 @@ async function main() {
   await closeSession();
 
   // Summary
-  const passed = results.filter((r) => r.passed).length;
+  const skipped = results.filter((r) => r.skipped).length;
+  const passed = results.filter((r) => r.passed && !r.skipped).length;
   const failed = results.filter((r) => !r.passed).length;
-  const total = results.length;
+  const total = results.length - skipped;
 
   console.log('');
   if (failed === 0) {
-    console.log(pc.green(`  All ${total} tests passed.\n`));
+    console.log(pc.green(`  All ${total} tests passed${skipped ? ` (${skipped} skipped)` : ''}.\n`));
   } else {
     console.log(pc.red(`  ${failed}/${total} tests failed.\n`));
 
@@ -156,8 +169,10 @@ async function main() {
   fs.mkdirSync(LOG_DIR, { recursive: true });
   const logEntry = {
     timestamp: new Date().toISOString(),
+    marketplace: getMarketplace().domain,
     passed,
     failed,
+    skipped,
     total,
     results,
   };

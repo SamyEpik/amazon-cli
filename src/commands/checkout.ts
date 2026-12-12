@@ -5,6 +5,7 @@ import { CheckoutPage } from '../pages/checkout.page.js';
 import { GroceryCheckoutPage } from '../pages/grocery-checkout.page.js';
 import { formatCart } from '../ui/formatters.js';
 import { confirmAction } from '../ui/prompts.js';
+import { requireGrocery } from '../core/marketplace.js';
 
 interface CheckoutCommandOpts extends SessionOptions {
   dryRun?: boolean;
@@ -13,6 +14,9 @@ interface CheckoutCommandOpts extends SessionOptions {
 }
 
 export async function checkoutCommand(opts: CheckoutCommandOpts): Promise<void> {
+  // Fail fast (before the browser starts) if --grocery is used on a marketplace without grocery
+  if (opts.grocery) requireGrocery();
+
   await withSession(opts, async (page) => {
     // Show cart first
     const cartPage = new CartPage(page);
