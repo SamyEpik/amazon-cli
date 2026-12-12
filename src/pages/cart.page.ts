@@ -84,9 +84,11 @@ export class CartPage extends BasePage {
           asin: el.getAttribute('data-asin'),
           itemType: el.getAttribute('data-itemtype'),
           inSavedSection: !!el.closest('#sc-saved-cart'),
+          // A deleted row stays in the DOM as a "was removed" stub.
+          removed: el.getAttribute('data-removed') === 'true',
         }))
         .catch(() => null);
-      if (!info || !info.asin) continue;
+      if (!info || !info.asin || info.removed) continue;
       if (isActiveCartRow(info)) active.push(row);
     }
     return active;
