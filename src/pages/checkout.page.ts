@@ -6,6 +6,9 @@ import { humanDelay } from '../browser/humanize.js';
 import { AmzError } from '../errors/index.js';
 import { amazonUrl, getMarketplace } from '../core/marketplace.js';
 
+// Lower-case words that mark a free delivery option. German entry pending live verification on a logged-in checkout page.
+const FREE_DELIVERY_WORDS = ['free'];
+
 export interface CheckoutSummary {
   address: string | null;
   total: string | null;
@@ -77,7 +80,7 @@ export class CheckoutPage extends BasePage {
           deliverySlots.push({
             date: label,
             description: label,
-            isFree: label.toLowerCase().includes('free'),
+            isFree: FREE_DELIVERY_WORDS.some((w) => label.toLowerCase().includes(w)),
             index: i,
           });
         }

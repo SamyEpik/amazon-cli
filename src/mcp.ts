@@ -214,7 +214,7 @@ server.tool('subscribe_info', 'Check if a product supports Subscribe & Save',
 
 server.tool('subscribe_add', 'Subscribe to a product and add to cart',
   { asin: z.string(), frequencyIndex: z.number().optional() },
-  async (args) => mcpResult(await withMcpSession(p => subscribeAdd(p, args.asin, args.frequencyIndex ?? 0)))
+  async (args) => mcpResult(await withMcpSession(p => subscribeAdd(p, args.asin, args.frequencyIndex)))
 );
 
 // --- Staples (no browser needed) ---

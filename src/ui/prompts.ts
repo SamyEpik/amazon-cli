@@ -1,6 +1,7 @@
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
 import type { Product, Staple } from '../models/product.js';
+import { formatPrice } from '../utils/numbers.js';
 
 function isNonInteractive(): boolean {
   return !process.stdin.isTTY || process.env.AMZ_NON_INTERACTIVE === '1';
@@ -23,7 +24,7 @@ export async function selectProducts(products: Product[]): Promise<Product[]> {
     options: products.map((p) => ({
       value: p,
       label: `${p.title.slice(0, 50)}${p.title.length > 50 ? '...' : ''}`,
-      hint: p.price ? `$${p.price.toFixed(2)} - ${p.asin}` : p.asin,
+      hint: p.price ? `${formatPrice(p.price)} - ${p.asin}` : p.asin,
     })),
   });
 

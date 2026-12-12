@@ -8,12 +8,13 @@ export const SELECTORS = {
   auth: {
     signInLink: ['#nav-link-accountList', 'a[data-nav-role="signin"]', '#nav-signin-tooltip a'] as SelectorChain,
     signedInGreeting: ['#nav-link-accountList .nav-line-1', '#nav-link-accountList span.nav-line-1'] as SelectorChain,
-    signInPage: ['form[name="signIn"]', '#ap_email', '#signInSubmit'] as SelectorChain,
+    // amazon.de sign-in is identifier-first: step one has only #ap_email_login (no #ap_email / #signInSubmit).
+    signInPage: ['form[name="signIn"]', '#ap_email', '#ap_email_login', '#signInSubmit'] as SelectorChain,
   },
 
   // Login page
   login: {
-    emailField: ['#ap_email', 'input[name="email"]'] as SelectorChain,
+    emailField: ['#ap_email', '#ap_email_login', 'input[name="email"]'] as SelectorChain,
     passwordField: ['#ap_password', 'input[name="password"]'] as SelectorChain,
     submitButton: ['#signInSubmit', 'input[type="submit"]'] as SelectorChain,
     captcha: ['#auth-captcha-image', '#captchacharacters', '.a-row.a-spacing-large img[src*="captcha"]'] as SelectorChain,
@@ -28,10 +29,12 @@ export const SELECTORS = {
   // Search results
   search: {
     searchBox: ['#twotabsearchtextbox', 'input[name="field-keywords"]', '#nav-search-bar-form input[type="text"]'] as SelectorChain,
-    searchButton: ['#nav-search-submit-button', 'input[type="submit"][value="Go"]'] as SelectorChain,
+    searchButton: ['#nav-search-submit-button', 'input[type="submit"][value="Go"]', 'input[type="submit"][value="Los"]'] as SelectorChain,
     resultItems: ['div[data-component-type="s-search-result"]', '.s-result-item[data-asin]'] as SelectorChain,
-    resultTitle: ['h2 span.a-text-normal', 'h2 span', 'h2 a span', '.a-size-base-plus.a-text-normal'] as SelectorChain,
-    resultLink: ['h2 a.a-link-normal', 'h2 a'] as SelectorChain,
+    // amazon.de: the title <h2> has no .a-text-normal span, and the <a> wraps the <h2> (a > h2 > span).
+    resultTitle: ['h2 span', 'h2 span.a-text-normal', 'h2 a span', '.a-size-base-plus.a-text-normal'] as SelectorChain,
+    // Note: [data-cy="title-recipe"] a.a-link-normal also matches the "Weitere Informationen zu dieser Anzeige" link on ads, so it comes after a:has(> h2).
+    resultLink: ['a:has(> h2)', '[data-cy="title-recipe"] a.a-link-normal', 'h2 a.a-link-normal', 'h2 a'] as SelectorChain,
     resultPrice: ['.a-price > .a-offscreen', '.a-price span[aria-hidden="true"]', '.a-color-price'] as SelectorChain,
     resultRating: ['span.a-icon-alt', 'i.a-icon-star-small span.a-icon-alt'] as SelectorChain,
     resultReviewCount: ['a[href*="customerReviews"] span', 'span.a-size-base.s-underline-text'] as SelectorChain,
@@ -39,18 +42,44 @@ export const SELECTORS = {
     resultImage: ['img.s-image', '.s-product-image-container img'] as SelectorChain,
     resultAsin: ['[data-asin]'] as SelectorChain,
     sortDropdown: ['#s-result-sort-select', '#sort'] as SelectorChain,
-    noResults: ['.a-section .a-spacing-top-large .a-text-center', 'span:has-text("No results for")'] as SelectorChain,
+    // amazon.de shows no "no results" sentence for an unscoped search (only "Weitere Ergebnisse" + ads);
+    // SearchPage reads "totalResultCount" instead. Scoped searches show "Keine Ergebnisse für deine Suchanfrage in ...".
+    noResults: [
+      '.a-section .a-spacing-top-large .a-text-center',
+      'span:has-text("No results for")',
+      'h2:has-text("Keine Ergebnisse für")',
+      'span:has-text("Keine Ergebnisse für")',
+    ] as SelectorChain,
   },
 
   // Product detail page
   product: {
     title: ['#productTitle', '#title span', 'h1#title'] as SelectorChain,
-    price: ['#corePrice_feature_div .a-offscreen', '#priceblock_ourprice', '#price_inside_buybox', 'span.a-price .a-offscreen'] as SelectorChain,
+    // Scoped to the buy box: an unscoped 'span.a-price .a-offscreen' matched a recommended product's price on unavailable pages.
+    price: [
+      '#corePrice_feature_div .a-offscreen',
+      '#priceblock_ourprice',
+      '#price_inside_buybox',
+      '#buybox span.a-price .a-offscreen',
+      '#apex_desktop span.a-price .a-offscreen',
+    ] as SelectorChain,
     rating: ['#acrPopover span.a-icon-alt', '#averageCustomerReviews span.a-icon-alt'] as SelectorChain,
     reviewCount: ['#acrCustomerReviewText', '#averageCustomerReviews .a-size-base'] as SelectorChain,
-    availability: ['#availability span', '#outOfStock', '#availability_feature_div'] as SelectorChain,
-    addToCartButton: ['#add-to-cart-button', '#add-to-cart-button-ubb', 'input[name="submit.add-to-cart"]'] as SelectorChain,
-    buyNowButton: ['#buy-now-button', '#submitOrderButtonId input'] as SelectorChain,
+    // '#availability span' matches an empty spinner span first on unavailable products ("Derzeit nicht verfügbar.").
+    availability: [
+      '#availability .primary-availability-message',
+      '#outOfStock .a-text-bold',
+      '#outOfStock',
+      '#availability span',
+      '#availability_feature_div',
+    ] as SelectorChain,
+    addToCartButton: [
+      '#add-to-cart-button',
+      '#add-to-cart-button-ubb',
+      'input[name="submit.add-to-cart"]',
+      'input[value="In den Einkaufswagen"]',
+    ] as SelectorChain,
+    buyNowButton: ['#buy-now-button', '#submitOrderButtonId input', 'input[title="Jetzt kaufen"]'] as SelectorChain,
     productImage: ['#imgTagWrapperId img', '#landingImage', '#main-image-container img'] as SelectorChain,
     primeBadge: ['#newAccordionRow i.a-icon-prime', '#primeBadge', 'i.a-icon-prime'] as SelectorChain,
     quantity: ['#quantity', 'select#quantity'] as SelectorChain,
@@ -66,7 +95,13 @@ export const SELECTORS = {
     cartItemDelete: ['input[value="Delete"]', 'a[value="Delete"]', '.sc-action-delete input'] as SelectorChain,
     cartSubtotal: ['#sc-subtotal-amount-activecart span', '#sc-subtotal-amount-buybox span', '#sc-subtotal-label-activecart'] as SelectorChain,
     proceedToCheckout: ['input[name="proceedToRetailCheckout"]', '#sc-buy-box-ptc-button input', 'a[name="proceedToRetailCheckout"]'] as SelectorChain,
-    emptyCart: ['.sc-your-amazon-cart-is-empty', 'h2:has-text("Your Amazon Cart is empty")'] as SelectorChain,
+    emptyCart: [
+      '.sc-your-amazon-cart-is-empty',
+      '#sc-empty-cart',
+      'h2:has-text("Your Amazon Cart is empty")',
+      'h3:has-text("Your Amazon Cart is empty")',
+      'h3:has-text("Ihr Amazon-Einkaufswagen ist leer")',
+    ] as SelectorChain,
     cartItemImage: ['.sc-product-image img', '.sc-item-image img'] as SelectorChain,
   },
 
@@ -128,10 +163,18 @@ export const SELECTORS = {
   },
   // Subscribe & Save
   subscribeAndSave: {
-    snsBadge: ['#snsDetailPageTrigger', '#sns-base-price', '.sns-content'] as SelectorChain,
-    snsCheckbox: ['#snsDetailPageTrigger input[type="checkbox"]', '#snsPriceBlock input'] as SelectorChain,
+    // Product page. amazon.de ("Spar-Abo") uses a buy-box accordion row: #snsAccordionRowMiddle, selected by
+    // clicking its header (no checkbox); frequency is a popover (no <select>); own submit button "Abonnieren".
+    snsBadge: ['#snsAccordionRowMiddle', '#sns-caption-and-icon', '#snsDetailPageTrigger', '#sns-base-price', '.sns-content'] as SelectorChain,
+    snsAccordionRow: ['#snsAccordionRowMiddle'] as SelectorChain,
+    snsCheckbox: ['#snsAccordionRowMiddle .accordion-header', '#snsDetailPageTrigger input[type="checkbox"]', '#snsPriceBlock input'] as SelectorChain,
     snsFrequencySelect: ['#deliveryScheduleSelect', '#sns-frequency'] as SelectorChain,
+    snsFrequencyTrigger: ['#replenishment-sns-frequency-trigger'] as SelectorChain,
+    // Rows hidden behind "show more" (.aok-hidden) are left out so the list matches what a click can reach.
+    snsFrequencyOptions: ['#replenishment-sns-frequency-accordion [data-frequency-label]:not(.aok-hidden)'] as SelectorChain,
+    snsSubscribeButton: ['#rcx-subscribe-submit-button-announce', '#rcx-subscribe-submit-button'] as SelectorChain,
     snsPrice: ['#sns-base-price .a-offscreen', '#snsPriceBlock .a-offscreen'] as SelectorChain,
+    // Subscriptions dashboard (not verified on amazon.de yet).
     snsSubscriptionsPage: ['.subscription-item', '.sns-dashboard-row'] as SelectorChain,
     snsItemTitle: ['.subscription-title', '.sns-item-title'] as SelectorChain,
     snsItemFrequency: ['.subscription-frequency', '.sns-frequency-text'] as SelectorChain,

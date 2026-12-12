@@ -61,7 +61,8 @@ export async function subscribeInfoCommand(asin: string, opts: SubscribeListOpts
     if (info.frequencies.length > 0) {
       console.log(`  ${pc.dim('Frequencies:')}`);
       for (let i = 0; i < info.frequencies.length; i++) {
-        console.log(`    ${i + 1}. ${info.frequencies[i]}`);
+        const isDefault = info.selectedFrequency != null && info.frequencies[i] === info.selectedFrequency;
+        console.log(`    ${i + 1}. ${info.frequencies[i]}${isDefault ? pc.dim(' (default)') : ''}`);
       }
     }
     console.log('');
@@ -72,7 +73,8 @@ export async function subscribeAddCommand(asin: string, opts: SessionOptions & {
   validateAsin(asin);
   await withSession(opts, async (page) => {
     const subscribePage = new SubscribePage(page);
-    const frequencyIndex = (opts.frequency ?? 1) - 1; // CLI uses 1-based
+    // CLI uses 1-based; no --frequency keeps the frequency the product page preselects.
+    const frequencyIndex = opts.frequency !== undefined ? opts.frequency - 1 : undefined;
 
     console.log(pc.dim(`\n  Subscribing to ${asin}...\n`));
     const success = await subscribePage.subscribeToProduct(asin, frequencyIndex);

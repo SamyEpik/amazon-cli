@@ -121,9 +121,40 @@ describe('parseCount en-US', () => {
   ]);
 });
 
+// Strings seen verbatim on amazon.de (logged-out recon, Dec 2026).
+describe('verified amazon.de page text', () => {
+  describe('prices (.a-offscreen)', () => {
+    table(parsePrice, DE, [
+      [`13,10${NBSP}€`, 13.1], // search result
+      ['4,97€', 4.97], // product core price, no space
+      ['11,60€', 11.6], // Spar-Abo price
+      ['€12,10', 12.1],
+      [`18.07${NBSP}€`, 18.07],
+      ['null', null], // literal text "null" in an .a-offscreen span
+      ['', null],
+    ]);
+  });
+  describe('ratings', () => {
+    table(parseRating, DE, [
+      ['4,8 von 5 Sternen', 4.8],
+      ['4,6 von 5 Sternen', 4.6],
+    ]);
+  });
+  describe('review counts', () => {
+    table(parseCount, DE, [
+      ['(9068)', 9068],
+      ['(20.570)', 20570],
+      ['(57.492)', 57492],
+      ['(322.954)', 322954],
+      ['9.068 Bewertungen', 9068],
+      ['57.492 Rezensionen', 57492],
+    ]);
+  });
+});
+
 describe('invalid input -> null', () => {
   for (const fn of [parsePrice, parseRating, parseCount]) {
-    for (const input of [null, undefined, '', '   ', `${NBSP}`, 'Derzeit nicht verfügbar', '€', 'N/A']) {
+    for (const input of [null, undefined, '', '   ', `${NBSP}`, 'null', 'Derzeit nicht verfügbar', '€', 'N/A']) {
       it(`${fn.name}(${JSON.stringify(input)})`, () => {
         assert.equal(fn(input, DE), null);
         assert.equal(fn(input, EN), null);

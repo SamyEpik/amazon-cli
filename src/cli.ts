@@ -47,6 +47,11 @@ function groceryHelp(): { group: string; store: string; checkout: string } {
 }
 const GROCERY_HELP = groceryHelp();
 
+/** Price option value: accepts a decimal comma ("29,99") as well as a point ("29.99"). */
+function parsePriceArg(value: string): number {
+  return parseFloat(value.replace(',', '.'));
+}
+
 program
   .name('amz')
   .description('Amazon shopping CLI (marketplace: AMAZON_DOMAIN env var or `amz config set domain`, default amazon.de)')
@@ -95,7 +100,7 @@ program
   .description('Search for products')
   .option('--sort <type>', 'Sort: price-asc, price-desc, rating, newest, best-seller')
   .option('--prime', 'Filter Prime-eligible only')
-  .option('--max-price <price>', 'Maximum price filter', parseFloat)
+  .option('--max-price <price>', 'Maximum price filter (e.g. 29.99 or 29,99)', parsePriceArg)
   .option('--limit <n>', 'Number of results', parseInt)
   .option('--add', 'Interactive: select results to add to cart')
   .action(async (query, opts) => {

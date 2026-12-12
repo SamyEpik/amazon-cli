@@ -4,6 +4,7 @@ import type { SelectorChain } from '../selectors/index.js';
 import { SELECTORS } from '../selectors/index.js';
 import { SelectorBreakageError, AuthRequiredError } from '../errors/index.js';
 import { humanDelay } from '../browser/humanize.js';
+import { parsePrice } from '../utils/numbers.js';
 
 const LOGGED_OUT_GREETINGS = ['sign in', 'anmelden'];
 const CAPTCHA_WAIT_TIMEOUT = 120000; // 2 minutes to solve captcha
@@ -121,10 +122,8 @@ export class BasePage {
     }
   }
 
+  /** Locale-aware price parsing for the active marketplace ("4,97€", "13,10 €", "$29.99"). */
   parsePrice(text: string | null): number | null {
-    if (!text) return null;
-    const match = text.replace(/[^0-9.]/g, '');
-    const num = parseFloat(match);
-    return isNaN(num) ? null : num;
+    return parsePrice(text);
   }
 }

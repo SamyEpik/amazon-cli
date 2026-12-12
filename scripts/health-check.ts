@@ -22,6 +22,7 @@ import { listAddresses } from '../src/core/address.js';
 import { listStaples } from '../src/core/staples.js';
 import { loadConfig } from '../src/core/config.js';
 import { getMarketplace, hasGroceryFeature, defaultGroceryStore } from '../src/core/marketplace.js';
+import { formatPrice } from '../src/utils/numbers.js';
 import pc from 'picocolors';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,7 +87,7 @@ async function main() {
     const asin = searchResults[0].asin;
     const product = await getProduct(page, asin);
     if (!product.title) throw new Error('Product has no title');
-    return `${product.title.slice(0, 40)} - $${product.price ?? 'N/A'}`;
+    return `${product.title.slice(0, 40)} - ${product.price != null ? formatPrice(product.price) : 'N/A'}`;
   });
 
   // 3. Cart listing

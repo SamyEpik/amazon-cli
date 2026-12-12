@@ -4,6 +4,7 @@ import { SELECTORS } from '../selectors/index.js';
 import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
 import { absoluteUrl, amazonUrl } from '../core/marketplace.js';
+import { parseRating, parseCount } from '../utils/numbers.js';
 
 export type GroceryStore = 'wholefoods' | 'fresh';
 export type FulfillmentMode = 'delivery' | 'pickup';
@@ -226,8 +227,8 @@ export class GroceryPage extends BasePage {
           asin,
           title: title.trim(),
           price: this.parsePrice(priceText),
-          rating: ratingText ? parseFloat(ratingText.split(' ')[0]) : null,
-          reviewCount: reviewText ? (v => isNaN(v) ? null : v)(parseInt(reviewText.replace(/[^0-9]/g, ''))) : null,
+          rating: parseRating(ratingText),
+          reviewCount: parseCount(reviewText),
           isPrime,
           imageUrl,
           url: amazonUrl(`/dp/${asin}`),

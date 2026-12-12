@@ -11,7 +11,8 @@ export async function subscribeInfo(page: Page, asin: string): Promise<SnsProduc
   return subscribePage.getProductSnsInfo(asin);
 }
 
-export async function subscribeAdd(page: Page, asin: string, frequencyIndex = 0): Promise<boolean> {
+/** frequencyIndex: 0-based index into subscribeInfo().frequencies; omit to keep the page's preselected frequency. */
+export async function subscribeAdd(page: Page, asin: string, frequencyIndex?: number): Promise<boolean> {
   const subscribePage = new SubscribePage(page);
   return subscribePage.subscribeToProduct(asin, frequencyIndex);
 }

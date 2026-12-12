@@ -5,6 +5,7 @@ import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
 import { ItemUnavailableError } from '../errors/index.js';
 import { amazonUrl } from '../core/marketplace.js';
+import { parseRating, parseCount } from '../utils/numbers.js';
 
 export class ProductPage extends BasePage {
   constructor(page: Page) {
@@ -29,8 +30,8 @@ export class ProductPage extends BasePage {
       asin,
       title,
       price: this.parsePrice(priceText),
-      rating: ratingText ? parseFloat(ratingText.split(' ')[0]) : null,
-      reviewCount: reviewText ? parseInt(reviewText.replace(/[^0-9]/g, '')) || null : null,
+      rating: parseRating(ratingText),
+      reviewCount: parseCount(reviewText) || null,
       isPrime,
       imageUrl,
       url: amazonUrl(`/dp/${asin}`),
