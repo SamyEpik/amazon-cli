@@ -4,6 +4,8 @@ import { OrdersPage } from '../pages/orders.page.js';
 import { ProductPage } from '../pages/product.page.js';
 import { formatOrders, formatJson } from '../ui/formatters.js';
 import { confirmAction } from '../ui/prompts.js';
+import { getMarketplace } from '../core/marketplace.js';
+import { DEFAULT_ORDER_PERIOD, resolveOrderTimeFilter } from '../core/order-periods.js';
 
 interface OrdersListOpts extends SessionOptions {
   output?: string;
@@ -11,11 +13,14 @@ interface OrdersListOpts extends SessionOptions {
 
 export async function ordersCommand(period: string | undefined, opts: OrdersListOpts): Promise<void> {
   const isJson = opts.output === 'json';
+  const p = period ?? DEFAULT_ORDER_PERIOD;
+  // Fail fast (before the browser starts) on a period this marketplace does not have
+  resolveOrderTimeFilter(p, getMarketplace());
   await withSession(opts, async (page) => {
     const ordersPage = new OrdersPage(page);
 
-    if (!isJson) console.log(pc.dim(`\n  Loading orders (${period ?? '3m'})...\n`));
-    const orders = await ordersPage.getOrders(period ?? '3m');
+    if (!isJson) console.log(pc.dim(`\n  Loading orders (${p})...\n`));
+    const orders = await ordersPage.getOrders(p);
 
     if (isJson) {
       console.log(formatJson(orders));

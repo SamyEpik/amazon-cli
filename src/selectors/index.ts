@@ -6,7 +6,12 @@ export type SelectorChain = string[];
 export const SELECTORS = {
   // Auth detection
   auth: {
+    // Note: a[data-nav-role="signin"] is present logged in AND logged out (it is the account link), so it is no auth marker.
     signInLink: ['#nav-link-accountList', 'a[data-nav-role="signin"]', '#nav-signin-tooltip a'] as SelectorChain,
+    // Present only when logged in (verified on amazon.de, logged-in vs logged-out pages). Language-independent.
+    signedInMarker: ['#nav-item-signout', 'a[href*="/gp/flex/sign-out"]', 'a[data-nav-ref="nav_youraccount_btn"]'] as SelectorChain,
+    // Present only when logged out (account link points to sign-in).
+    signedOutMarker: ['a[data-nav-ref="nav_ya_signin"]'] as SelectorChain,
     signedInGreeting: ['#nav-link-accountList .nav-line-1', '#nav-link-accountList span.nav-line-1'] as SelectorChain,
     // amazon.de sign-in is identifier-first: step one has only #ap_email_login (no #ap_email / #signInSubmit).
     signInPage: ['form[name="signIn"]', '#ap_email', '#ap_email_login', '#signInSubmit'] as SelectorChain,
@@ -88,11 +93,27 @@ export const SELECTORS = {
   // Cart
   cart: {
     cartCount: ['#nav-cart-count', '#nav-cart-count-container span'] as SelectorChain,
+    // Row carries data-asin, data-itemtype ("active"), data-quantity, data-price ("13.7"), data-producttitle.
     cartItems: ['div[data-asin].sc-list-item', '.sc-list-item[data-asin]', 'div.sc-item-content-group'] as SelectorChain,
     cartItemTitle: ['.sc-product-title .a-truncate-cut', '.sc-product-title a', 'span.a-truncate-cut'] as SelectorChain,
     cartItemPrice: ['.sc-product-price', '.sc-item-price-block .a-offscreen', 'span.sc-price'] as SelectorChain,
+    // amazon.de: .sc-quantity-textfield is a hidden <input type="number" name="quantityBox">; the visible control is the stepper.
     cartItemQuantity: ['select.sc-quantity-textfield', '.sc-quantity-textfield', 'input[name*="quantity"]'] as SelectorChain,
-    cartItemDelete: ['input[value="Delete"]', 'a[value="Delete"]', '.sc-action-delete input'] as SelectorChain,
+    // Quantity stepper. At quantity 1 the decrement button is a trash icon that DELETES the item.
+    cartQtyStepper: ['fieldset[name="sc-quantity"][data-a-component="stepper"]', '[data-a-component="stepper"]'] as SelectorChain,
+    cartQtyStepperValue: ['span[data-a-selector="inner-value"]', 'span[data-a-selector="value"]'] as SelectorChain,
+    cartQtyStepperIncrement: ['button[data-a-selector="increment"]'] as SelectorChain,
+    cartQtyStepperDecrement: ['button[data-a-selector="decrement"]'] as SelectorChain,
+    // Language-independent first: <input type="submit" name="submit.delete-active.<id>" data-action="delete-active" data-feature-id="item-delete-button">.
+    cartItemDelete: [
+      'input[data-action="delete-active"]',
+      'input[name^="submit.delete-active"]',
+      '[data-feature-id="item-delete-button"]',
+      'input[value="Delete"]',
+      'a[value="Delete"]',
+      '.sc-action-delete input',
+    ] as SelectorChain,
+    // amazon.de: only #sc-subtotal-amount-buybox exists (the activecart ids are absent).
     cartSubtotal: ['#sc-subtotal-amount-activecart span', '#sc-subtotal-amount-buybox span', '#sc-subtotal-label-activecart'] as SelectorChain,
     proceedToCheckout: ['input[name="proceedToRetailCheckout"]', '#sc-buy-box-ptc-button input', 'a[name="proceedToRetailCheckout"]'] as SelectorChain,
     emptyCart: [
@@ -102,7 +123,7 @@ export const SELECTORS = {
       'h3:has-text("Your Amazon Cart is empty")',
       'h3:has-text("Ihr Amazon-Einkaufswagen ist leer")',
     ] as SelectorChain,
-    cartItemImage: ['.sc-product-image img', '.sc-item-image img'] as SelectorChain,
+    cartItemImage: ['img.sc-product-image', '.sc-product-image img', '.sc-item-image img'] as SelectorChain,
   },
 
   // Checkout
@@ -144,7 +165,10 @@ export const SELECTORS = {
     orderStatus: ['.delivery-box__primary-text', 'span.a-size-medium.a-color-success', '.shipment-status-content'] as SelectorChain,
     orderItemTitle: ['.yohtmlc-product-title', 'a[href*="/dp/"]'] as SelectorChain,
     orderItemLink: ['.yohtmlc-product-title a', 'a[href*="/dp/"]'] as SelectorChain,
-    timeFilter: ['#time-filter', 'select#time-filter', '#orderFilter'] as SelectorChain,
+    // amazon.de: select#time-filter[name="timeFilter"]; values see src/core/order-periods.ts.
+    timeFilter: ['select#time-filter[name="timeFilter"]', '#time-filter', '#orderFilter'] as SelectorChain,
+    // Shown instead of order cards when the period has no orders (amazon.de). Only read when no order card exists.
+    emptyState: ['.js-yo-main-content .a-section.a-text-center'] as SelectorChain,
   },
 
   // Grocery (Whole Foods / Amazon Fresh)
@@ -152,7 +176,15 @@ export const SELECTORS = {
     freshAddToCart: ['#freshAddToCartButton', 'button:has-text("Add to Cart")', '#add-to-cart-button'] as SelectorChain,
     categoryLinks: ['a[href*="almBrandId"][href*="node"]'] as SelectorChain,
     locationText: ['span.nav-line-2#glow-ingress-line2', '#glow-ingress-line2'] as SelectorChain,
-    freshUnavailable: ['.alm-location-alert', 'span:has-text("not available")'] as SelectorChain,
+    // amazon.de toast (verified): #glow-toaster-body > span > strong "Amazon Fresh ist für diesen Standort nicht verfügbar."
+    // (EN: "Amazon Fresh is not available for this location."). The toaster is generic, so it is scoped by text.
+    freshUnavailable: [
+      '.alm-location-alert',
+      '#glow-toaster-body:has-text("not available")',
+      '#glow-toaster-body:has-text("nicht verfügbar")',
+      'span:has-text("not available")',
+      'span:has-text("nicht verfügbar")',
+    ] as SelectorChain,
     perUnitPrice: ['.a-price-per-unit', 'span:has-text("/oz")', 'span:has-text("/lb")', 'span:has-text("/ct")'] as SelectorChain,
     locationPopover: ['#nav-global-location-popover-link', '#glow-ingress-block'] as SelectorChain,
     addressList: ['#GLUXAddressList li'] as SelectorChain,
@@ -174,8 +206,11 @@ export const SELECTORS = {
     snsFrequencyOptions: ['#replenishment-sns-frequency-accordion [data-frequency-label]:not(.aok-hidden)'] as SelectorChain,
     snsSubscribeButton: ['#rcx-subscribe-submit-button-announce', '#rcx-subscribe-submit-button'] as SelectorChain,
     snsPrice: ['#sns-base-price .a-offscreen', '#snsPriceBlock .a-offscreen'] as SelectorChain,
-    // Subscriptions dashboard (not verified on amazon.de yet).
+    // Subscriptions dashboard (/auto-deliveries). Populated layout not verified on amazon.de yet.
     snsSubscriptionsPage: ['.subscription-item', '.sns-dashboard-row'] as SelectorChain,
+    // Empty dashboard (verified on amazon.de, EN UI: "You do not have any active subscriptions."). Generic class:
+    // only read when no subscription row exists.
+    snsEmptyState: ['span.a-size-medium.a-color-secondary'] as SelectorChain,
     snsItemTitle: ['.subscription-title', '.sns-item-title'] as SelectorChain,
     snsItemFrequency: ['.subscription-frequency', '.sns-frequency-text'] as SelectorChain,
     snsItemNextDelivery: ['.subscription-next-delivery', '.sns-next-delivery-text'] as SelectorChain,
@@ -185,11 +220,24 @@ export const SELECTORS = {
   },
 
   // Address management
+  // amazon.de /a/addresses (verified): each .address-column holds one card div#ya-myab-display-address-block-N; the
+  // first column is the "add address" tile (#ya-myab-address-add-link). The column also holds the edit/delete links,
+  // the delete-confirm popover (#a-popover-deleteAddressModal-N, repeats the address-ui-widgets-* ids) and, for a
+  // non-default address, the "Set as Default" link #ya-myab-set-default-shipping-btn-N.
   address: {
-    addressBook: ['#ya-myab-display-address-block', '.address-section'] as SelectorChain,
-    addressCard: ['.address-column'] as SelectorChain,
-    addressName: ['.address-column .a-row:first-child .a-text-bold', 'li.a-spacing-none:first-child'] as SelectorChain,
-    addressLines: ['.address-column ul li', '.address-column .a-row'] as SelectorChain,
-    defaultBadge: ['.address-column .a-badge', 'span:has-text("Default")'] as SelectorChain,
+    // Address columns, without the add-address tile. Last entry: old layout (#ya-myab-display-address-block wrapper).
+    addressColumn: [
+      '.address-column:has(div[id^="ya-myab-display-address-block-"])',
+      '#ya-myab-display-address-block .address-column',
+    ] as SelectorChain,
+    // Card inside a column; reading lines from it keeps the popover's duplicate ids out.
+    addressCard: ['div[id^="ya-myab-display-address-block-"]'] as SelectorChain,
+    addressName: ['[id="address-ui-widgets-FullName"]', 'h5.a-text-bold'] as SelectorChain,
+    // Field ids: FullName, AddressLineOne (absent on the verified page), AddressLineTwo, CityStatePostalCode, Country, PhoneNumber.
+    addressLines: ['[id^="address-ui-widgets-"]', 'ul li', '.a-row'] as SelectorChain,
+    // In a column: present only for addresses that are NOT the default. The default card's look is not verified.
+    setDefaultLink: ['[id^="ya-myab-set-default-shipping-btn"]'] as SelectorChain,
+    // In a card: section class of a non-default address (verified); the default variant's class is unknown.
+    nonDefaultSection: ['.address-section-no-default'] as SelectorChain,
   },
 } as const;

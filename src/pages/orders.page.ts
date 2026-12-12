@@ -3,24 +3,36 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { Order } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
-import { absoluteUrl, amazonUrl } from '../core/marketplace.js';
+import { absoluteUrl, amazonUrl, getMarketplace } from '../core/marketplace.js';
+import { DEFAULT_ORDER_PERIOD, resolveOrderTimeFilter } from '../core/order-periods.js';
+
+// Link / label texts on order cards and the order detail page. Only English is known so far: the test account
+// has no orders, so the German strings could not be verified. Add a verified German string next to each.
+const TRACK_TEXTS = ['Track package'];
+const ARRIVING_TEXTS = ['Arriving'];
+const CANCEL_TEXTS = ['Cancel items'];
+const RETURN_TEXTS = ['Return or replace items', 'Return'];
+/** Link texts that start with one of these are actions, not product titles. */
+const NON_PRODUCT_LINK_PREFIXES = ['View', 'Write'];
+
+/** `tag:has-text("…")` for each text. */
+function textSelectors(tag: string, texts: string[]): string[] {
+  return texts.map((t) => `${tag}:has-text(${JSON.stringify(t)})`);
+}
+
+function isNonProductLinkText(text: string): boolean {
+  return NON_PRODUCT_LINK_PREFIXES.some((p) => text.startsWith(p));
+}
 
 export class OrdersPage extends BasePage {
   constructor(page: Page) {
     super(page);
   }
 
-  async getOrders(period = '3m'): Promise<Order[]> {
-    const periodMap: Record<string, string> = {
-      '3m': 'last30',
-      '6m': 'months-6',
-      '1y': `year-${new Date().getFullYear()}`,
-      'all': 'archived',
-    };
-
-    let url = amazonUrl('/gp/your-account/order-history');
-    const filterVal = periodMap[period];
-    if (filterVal) url += `?timeFilter=${filterVal}`;
+  async getOrders(period = DEFAULT_ORDER_PERIOD): Promise<Order[]> {
+    // Throws for periods the marketplace does not have (e.g. "6m" on amazon.de), before navigating.
+    const filterVal = resolveOrderTimeFilter(period, getMarketplace());
+    const url = `${amazonUrl('/gp/your-account/order-history')}?timeFilter=${encodeURIComponent(filterVal)}`;
 
     await this.navigateTo(url);
     await this.checkAuth();
@@ -42,7 +54,7 @@ export class OrdersPage extends BasePage {
     const items = await this.parseItemTitles(this.page.locator('body'));
 
     // Extract tracking link
-    const trackingLink = this.page.locator('a[href*="track"], a:has-text("Track package")').first();
+    const trackingLink = this.page.locator(['a[href*="track"]', ...textSelectors('a', TRACK_TEXTS)].join(', ')).first();
     let trackingUrl: string | null = null;
     if ((await trackingLink.count()) > 0) {
       const href = await trackingLink.getAttribute('href').catch(() => null);
@@ -53,7 +65,7 @@ export class OrdersPage extends BasePage {
 
     // Extract estimated delivery
     const estimatedDelivery = await this.getText(
-      ['#primaryDeliveryCountdown', '.delivery-box__primary-text', 'span:has-text("Arriving")'] as string[],
+      ['#primaryDeliveryCountdown', '.delivery-box__primary-text', ...textSelectors('span', ARRIVING_TEXTS)],
       3000,
     );
 
@@ -69,6 +81,11 @@ export class OrdersPage extends BasePage {
   }
 
   private async parseOrders(): Promise<Order[]> {
+    // No orders in the period: amazon.de shows a centred message and no order cards. Checked without waiting
+    // so an empty list returns at once. (The hidden page banners are not read: no text check runs on this page.)
+    if (!(await this.hasAny(SELECTORS.orders.orderCards)) && (await this.hasAny(SELECTORS.orders.emptyState))) {
+      return [];
+    }
     const cards = await this.findAll(SELECTORS.orders.orderCards, 5000);
     const orders: Order[] = [];
 
@@ -95,7 +112,7 @@ export class OrdersPage extends BasePage {
         const items = await this.parseItemTitles(card);
 
         // Extract tracking link from order card
-        const trackingLink = card.locator('a[href*="track"], a:has-text("Track package")').first();
+        const trackingLink = card.locator(['a[href*="track"]', ...textSelectors('a', TRACK_TEXTS)].join(', ')).first();
         let trackingUrl: string | null = null;
         if ((await trackingLink.count()) > 0) {
           const href = await trackingLink.getAttribute('href').catch(() => null);
@@ -143,7 +160,7 @@ export class OrdersPage extends BasePage {
         const text = await links.nth(i).textContent({ timeout: 1000 });
         if (!href || !text || text.trim().length < 3) continue;
         // Skip non-product links
-        if (text.trim().startsWith('View') || text.trim().startsWith('Write')) continue;
+        if (isNonProductLinkText(text.trim())) continue;
 
         let asin: string | null = null;
         const dpMatch = href.match(/\/dp\/([A-Z0-9]{10})/);
@@ -168,7 +185,7 @@ export class OrdersPage extends BasePage {
     await humanDelay(1000, 2000);
 
     const cancelBtn = await this.tryFindFirst(
-      ['.cancel-items-button', 'a:has-text("Cancel items")', 'input[value*="Cancel"]'] as string[],
+      ['.cancel-items-button', ...textSelectors('a', CANCEL_TEXTS), 'input[value*="Cancel"]'],
       3000,
     );
     if (!cancelBtn) return false;
@@ -184,7 +201,7 @@ export class OrdersPage extends BasePage {
     await humanDelay(1000, 2000);
 
     const returnBtn = await this.tryFindFirst(
-      ['a:has-text("Return or replace items")', 'a:has-text("Return")', 'a[href*="/returns/"]'] as string[],
+      [...textSelectors('a', RETURN_TEXTS), 'a[href*="/returns/"]'],
       3000,
     );
     if (!returnBtn) return false;
@@ -202,7 +219,7 @@ export class OrdersPage extends BasePage {
       if (count > 0) {
         for (let i = 0; i < count; i++) {
           const title = await elements.nth(i).textContent({ timeout: 1000 }).catch(() => null);
-          if (title && title.trim().length > 2 && !title.trim().startsWith('View')) {
+          if (title && title.trim().length > 2 && !isNonProductLinkText(title.trim())) {
             items.push({
               title: title.trim(),
               asin: null,

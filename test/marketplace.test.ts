@@ -13,6 +13,8 @@ import {
   requireFeature,
   UnsupportedMarketplaceError,
   FeatureUnavailableError,
+  requirePrimeRefinement,
+  PrimeFilterUnsupportedError,
 } from '../src/core/marketplace.js';
 
 const savedDomain = process.env.AMAZON_DOMAIN;
@@ -132,5 +134,18 @@ describe('active marketplace from AMAZON_DOMAIN', () => {
     assert.doesNotThrow(() => requireFeature('wholeFoods'));
     assert.doesNotThrow(() => requireFeature('fresh'));
     assert.doesNotThrow(() => requireFeature('subscribeAndSave'));
+  });
+});
+
+describe('Prime search refinement', () => {
+  it('amazon.com keeps the US refinement id', () => {
+    useDomain('amazon.com');
+    assert.equal(requirePrimeRefinement(), 'p_85%3A2470955011');
+  });
+
+  it('amazon.de has none and rejects --prime', () => {
+    useDomain('amazon.de');
+    assert.throws(() => requirePrimeRefinement(), PrimeFilterUnsupportedError);
+    assert.throws(() => requirePrimeRefinement(), /--prime filter is not supported on Amazon\.de yet/);
   });
 });

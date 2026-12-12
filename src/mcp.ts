@@ -12,8 +12,9 @@ import { listStaples, addStaple, removeStaple, orderStaples } from './core/stapl
 import { listAddresses, setAddress } from './core/address.js';
 import { loadConfig, setConfigValue, getConfigValue } from './core/config.js';
 import { getCheckoutSummary, placeOrder } from './core/checkout.js';
+import { DEFAULT_ORDER_PERIOD, resolveOrderTimeFilter, supportedOrderPeriods } from './core/order-periods.js';
 import { LoginPage } from './pages/login.page.js';
-import { getMarketplace, availableGroceryStores, defaultGroceryStore, groceryStoreName, requireGrocery, requireGroceryStore } from './core/marketplace.js';
+import { getMarketplace, requirePrimeRefinement, availableGroceryStores, defaultGroceryStore, groceryStoreName, requireGrocery, requireGroceryStore } from './core/marketplace.js';
 import type { GroceryStore } from './pages/grocery.page.js';
 import type { ApiResponse } from './core/types.js';
 import type { Staple } from './models/product.js';
@@ -60,25 +61,27 @@ function featureGate(check: () => void) {
 }
 
 /** Marketplace-aware text for tool descriptions. Never throws (an invalid domain is reported when a tool runs). */
-function describeMarketplace(): { name: string; grocery: string } {
+function describeMarketplace(): { name: string; grocery: string; prime: string; orderPeriods: string } {
   try {
     const mp = getMarketplace();
+    const prime = mp.primeRefinement ? '' : ` prime=true is not supported on ${mp.name} (returns an error).`;
     const stores = availableGroceryStores();
     const grocery = stores.length > 0
       ? `${stores.map(groceryStoreName).join(' or ')} (store: ${stores.join(' | ')}, default ${defaultGroceryStore()})`
       : `Whole Foods / Amazon Fresh (NOT available on ${mp.name}: the tool returns an error)`;
-    return { name: mp.name, grocery };
+    return { name: mp.name, grocery, prime, orderPeriods: supportedOrderPeriods(mp.domain).join(', ') };
   } catch {
-    return { name: 'Amazon', grocery: 'Whole Foods / Amazon Fresh' };
+    return { name: 'Amazon', grocery: 'Whole Foods / Amazon Fresh', prime: '', orderPeriods: '30d, 3m, 1y' };
   }
 }
 const MP = describeMarketplace();
 
 // --- Search & Products ---
 
-server.tool('search_products', `Search products on ${MP.name}`,
+server.tool('search_products', `Search products on ${MP.name}.${MP.prime}`,
   { query: z.string(), sort: z.string().optional(), prime: z.boolean().optional(), maxPrice: z.number().optional(), limit: z.number().optional() },
-  async (args) => mcpResult(await withMcpSession(p => searchProducts(p, args.query, { sort: args.sort, prime: args.prime, maxPrice: args.maxPrice, limit: args.limit ?? 10 })))
+  async (args) => (args.prime && featureGate(requirePrimeRefinement))
+    || mcpResult(await withMcpSession(p => searchProducts(p, args.query, { sort: args.sort, prime: args.prime, maxPrice: args.maxPrice, limit: args.limit ?? 10 })))
 );
 
 server.tool('get_product', 'Get product details by ASIN',
@@ -123,9 +126,10 @@ server.tool('checkout', `Checkout the cart on ${MP.name}. Dry run by default for
 
 // --- Orders ---
 
-server.tool('list_orders', 'List recent orders',
+server.tool('list_orders', `List orders on ${MP.name}. period: ${MP.orderPeriods} (default 3m = last 3 months, 30d = last 30 days, 1y = this calendar year, YYYY = that year where supported).`,
   { period: z.string().optional() },
-  async (args) => mcpResult(await withMcpSession(p => listOrders(p, args.period ?? '3m')))
+  async (args) => featureGate(() => resolveOrderTimeFilter(args.period ?? DEFAULT_ORDER_PERIOD, getMarketplace()))
+    || mcpResult(await withMcpSession(p => listOrders(p, args.period ?? DEFAULT_ORDER_PERIOD)))
 );
 
 server.tool('get_order', 'Get details of a specific order',

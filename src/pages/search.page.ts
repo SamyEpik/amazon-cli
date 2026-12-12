@@ -3,7 +3,7 @@ import { BasePage } from './base.page.js';
 import { SELECTORS } from '../selectors/index.js';
 import type { Product } from '../models/product.js';
 import { humanDelay } from '../browser/humanize.js';
-import { amazonUrl } from '../core/marketplace.js';
+import { amazonUrl, requirePrimeRefinement } from '../core/marketplace.js';
 import { parseRating, parseCount } from '../utils/numbers.js';
 
 export interface SearchOptions {
@@ -21,7 +21,8 @@ export class SearchPage extends BasePage {
   async search(query: string, opts: SearchOptions = {}): Promise<Product[]> {
     let url = amazonUrl(`/s?k=${encodeURIComponent(query)}`);
     const rhParts: string[] = [];
-    if (opts.prime) rhParts.push('p_85%3A2470955011');
+    // Prime refinement id is per marketplace (unknown on amazon.de: throws before navigating).
+    if (opts.prime) rhParts.push(requirePrimeRefinement());
     // p_36 takes cents (verified on amazon.de: p_36:-2000 = max 20,00 €). Round to avoid 29.99 * 100 = 2998.9999...
     if (opts.maxPrice) rhParts.push(`p_36%3A-${Math.round(opts.maxPrice * 100)}`);
     if (rhParts.length > 0) url += `&rh=${rhParts.join('%2C')}`;

@@ -6,8 +6,25 @@ import { humanDelay } from '../browser/humanize.js';
 import { AmzError } from '../errors/index.js';
 import { amazonUrl, getMarketplace } from '../core/marketplace.js';
 
-// Lower-case words that mark a free delivery option. German entry pending live verification on a logged-in checkout page.
-const FREE_DELIVERY_WORDS = ['free'];
+// Lower-case words that mark a free delivery option. "gratis" verified on amazon.de ("GRATIS Lieferung" on search and
+// product pages); the checkout page itself is not verified yet.
+const FREE_DELIVERY_WORDS = ['free', 'gratis'];
+
+// Cart items that became unavailable during checkout. Text entries are scoped to <span> (a bare :has-text() also
+// matches <body>). "Derzeit nicht verfügbar" verified on the amazon.de product page.
+const UNAVAILABLE_ITEM_SELECTORS = [
+  '.sc-item-unavailable-msg',
+  '[class*="item-unavailable"]',
+  'span:has-text("currently unavailable")',
+  'span:has-text("Derzeit nicht verfügbar")',
+];
+
+// Markers of a checkout page that still asks the user to confirm or pick a delivery address.
+const ADDRESS_CONFIRMATION_SELECTORS = [
+  '[class*="ship-to-address-unconfirmed"]',
+  '.ship-to-address-change',
+  '[id*="address-book-entry"]',
+];
 
 export interface CheckoutSummary {
   address: string | null;
@@ -36,12 +53,14 @@ export class CheckoutPage extends BasePage {
     }
   }
 
+  /**
+   * Reads the checkout page. SAFETY: this method never clicks anything. On a one-page checkout the first
+   * primary submit button can be "Place your order", so an address or payment step that needs confirmation
+   * is reported as an error and left to the user in the browser.
+   */
   async getSummary(): Promise<CheckoutSummary> {
     // Detect items that became unavailable during checkout
-    const oosItems = await this.findAll(
-      ['.sc-item-unavailable-msg', '[class*="item-unavailable"]', ':has-text("currently unavailable")'] as string[],
-      2000,
-    );
+    const oosItems = await this.findAll(UNAVAILABLE_ITEM_SELECTORS, 2000);
     if (oosItems.length > 0) {
       const titles: string[] = [];
       for (const item of oosItems) {
@@ -51,20 +70,12 @@ export class CheckoutPage extends BasePage {
       throw new AmzError(`Some cart items became unavailable: ${titles.join('; ')}`);
     }
 
-    // Detect address confirmation modal and auto-confirm
-    const unconfirmed = await this.tryFindFirst(
-      ['[class*="ship-to-address-unconfirmed"]', '.ship-to-address-change', '[id*="address-book-entry"]'] as string[],
-      2000,
-    );
+    // Address that needs confirmation: do NOT click anything, ask the user to finish this step in the browser.
+    const unconfirmed = await this.tryFindFirst(ADDRESS_CONFIRMATION_SELECTORS, 2000);
     if (unconfirmed) {
-      const confirmBtn = await this.tryFindFirst(
-        ['input[type="submit"]', '.a-button-primary input', '#continue-top', 'input[name="continue"]'] as string[],
-        3000,
+      throw new AmzError(
+        `Checkout needs a delivery address or payment confirmation. Finish that step in the browser on ${getMarketplace().name}, then run checkout again.`,
       );
-      if (confirmBtn) {
-        await confirmBtn.click();
-        await humanDelay(2000, 3000);
-      }
     }
 
     const address = await this.getText(SELECTORS.checkout.deliveryAddress, 5000);

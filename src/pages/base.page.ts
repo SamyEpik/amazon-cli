@@ -57,6 +57,18 @@ export class BasePage {
     return [];
   }
 
+  /** True if any selector of the chain matches right now (no waiting). */
+  async hasAny(chain: SelectorChain): Promise<boolean> {
+    for (const selector of chain) {
+      try {
+        if ((await this.page.locator(selector).count()) > 0) return true;
+      } catch {
+        continue;
+      }
+    }
+    return false;
+  }
+
   async getText(chain: SelectorChain, timeout = 5000): Promise<string | null> {
     const loc = await this.tryFindFirst(chain, timeout);
     if (!loc) return null;
@@ -65,6 +77,11 @@ export class BasePage {
 
   async isAuthenticated(): Promise<boolean> {
     try {
+      // Language-independent nav markers first (sign-out link / "your account" ref only exist when logged in).
+      if (await this.hasAny(SELECTORS.auth.signedInMarker)) return true;
+      if (await this.hasAny(SELECTORS.auth.signedOutMarker)) return false;
+
+      // Fallback: greeting text.
       const greeting = await this.getText(SELECTORS.auth.signedInGreeting, 3000);
       if (!greeting) return false;
       // Logged-out greetings: "Hello, sign in" (en), "Hallo, anmelden" (de).

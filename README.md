@@ -102,7 +102,8 @@ amz checkout --grocery         # checkout Whole Foods / Fresh cart
 
 ```bash
 amz orders list                # recent orders (default: 3 months)
-amz orders list 6m             # last 6 months
+amz orders list 30d            # last 30 days (also: 1y = this year; amazon.de: 2020..current year, e.g. 2025)
+amz orders list 6m             # last 6 months (amazon.com only; also "all" there)
 amz orders detail 112-1234567-1234567
 amz orders track 112-1234567-1234567
 amz orders reorder 112-1234567-1234567

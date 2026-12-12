@@ -2,8 +2,10 @@ import type { Page } from 'playwright';
 import { OrdersPage } from '../pages/orders.page.js';
 import { ProductPage } from '../pages/product.page.js';
 import type { Order } from '../models/product.js';
+import { DEFAULT_ORDER_PERIOD } from './order-periods.js';
 
-export async function listOrders(page: Page, period = '3m'): Promise<Order[]> {
+/** period: see resolveOrderTimeFilter() — "30d", "3m" (default), "1y", "YYYY" (amazon.de), "6m"/"all" (amazon.com). */
+export async function listOrders(page: Page, period = DEFAULT_ORDER_PERIOD): Promise<Order[]> {
   const ordersPage = new OrdersPage(page);
   return ordersPage.getOrders(period);
 }

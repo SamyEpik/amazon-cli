@@ -4,6 +4,7 @@ import { SearchPage, type SearchOptions } from '../pages/search.page.js';
 import { ProductPage } from '../pages/product.page.js';
 import { formatProductTable, formatJson } from '../ui/formatters.js';
 import { selectProducts } from '../ui/prompts.js';
+import { requirePrimeRefinement } from '../core/marketplace.js';
 
 interface SearchCommandOpts extends SessionOptions {
   sort?: string;
@@ -16,6 +17,8 @@ interface SearchCommandOpts extends SessionOptions {
 
 export async function searchCommand(query: string, opts: SearchCommandOpts): Promise<void> {
   const isJson = opts.output === 'json';
+  // Fail fast (before the browser starts) if --prime is not supported on this marketplace
+  if (opts.prime) requirePrimeRefinement();
   await withSession(opts, async (page) => {
     const searchPage = new SearchPage(page);
 

@@ -46,6 +46,14 @@ export class SubscribePage extends BasePage {
     await this.checkAuth();
     await humanDelay(1000, 2000);
 
+    // Empty dashboard: no subscription rows and the "no active subscriptions" message. Checked without waiting.
+    if (
+      !(await this.hasAny(SELECTORS.subscribeAndSave.snsSubscriptionsPage)) &&
+      (await this.hasAny(SELECTORS.subscribeAndSave.snsEmptyState))
+    ) {
+      return [];
+    }
+
     const items = await this.findAll(SELECTORS.subscribeAndSave.snsSubscriptionsPage, 5000);
     const subscriptions: Subscription[] = [];
 

@@ -10,7 +10,13 @@ export async function getCheckoutSummary(page: Page): Promise<CheckoutSummary> {
   return checkoutPage.getSummary();
 }
 
+/**
+ * Checkout. SAFETY: dry run unless `dryRun` is explicitly `false`. A dry run clicks only the cart's
+ * "Proceed to checkout" button (or the grocery checkout button) and reads the summary; it never selects a
+ * slot, continues or places the order.
+ */
 export async function placeOrder(page: Page, opts: {
+  /** Defaults to true. Only `false` places an order. */
   dryRun?: boolean;
   grocery?: boolean;
   slot?: number;
@@ -18,6 +24,8 @@ export async function placeOrder(page: Page, opts: {
   success: boolean;
   summary: CheckoutSummary | GroceryCheckoutSummary | null;
 }> {
+  const dryRun = opts.dryRun !== false;
+
   // Grocery checkout needs Whole Foods or Amazon Fresh on this marketplace
   if (opts.grocery) requireGrocery();
 
@@ -38,7 +46,7 @@ export async function placeOrder(page: Page, opts: {
     await checkoutPage.startGroceryCheckout();
     const summary = await checkoutPage.getSummary();
 
-    if (opts.dryRun) {
+    if (dryRun) {
       return { success: true, summary };
     }
 
@@ -57,7 +65,7 @@ export async function placeOrder(page: Page, opts: {
     await checkoutPage.startCheckout();
     const summary = await checkoutPage.getSummary();
 
-    if (opts.dryRun) {
+    if (dryRun) {
       return { success: true, summary };
     }
 

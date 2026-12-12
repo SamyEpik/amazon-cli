@@ -13,6 +13,7 @@ import { addressListCommand, addressSetCommand } from './commands/address.js';
 import { subscribeListCommand, subscribeInfoCommand, subscribeAddCommand } from './commands/subscribe.js';
 import { configSetCommand, configGetCommand, configListCommand, CONFIG_KEYS } from './commands/config.js';
 import { getMarketplace, availableGroceryStores, defaultGroceryStore, groceryStoreName } from './core/marketplace.js';
+import { supportedOrderPeriods } from './core/order-periods.js';
 
 const program = new Command();
 
@@ -99,7 +100,7 @@ program
   .command('search <query>')
   .description('Search for products')
   .option('--sort <type>', 'Sort: price-asc, price-desc, rating, newest, best-seller')
-  .option('--prime', 'Filter Prime-eligible only')
+  .option('--prime', 'Filter Prime-eligible only (not supported on every marketplace, e.g. not on Amazon.de yet)')
   .option('--max-price <price>', 'Maximum price filter (e.g. 29.99 or 29,99)', parsePriceArg)
   .option('--limit <n>', 'Number of results', parseInt)
   .option('--add', 'Interactive: select results to add to cart')
@@ -246,12 +247,21 @@ staples
     }
   });
 
+/** Order periods of the active marketplace for help text. Never throws (see groceryHelp). */
+function ordersPeriodHelp(): string {
+  try {
+    return supportedOrderPeriods(getMarketplace().domain).join(', ');
+  } catch {
+    return '30d, 3m, 1y';
+  }
+}
+
 // amz orders
 const orders = program.command('orders').description('View order history');
 
 orders
   .command('list [period]')
-  .description('View orders (3m, 6m, 1y)')
+  .description(`View orders. Period: ${ordersPeriodHelp()} (default 3m)`)
   .action(async (period) => {
     try {
       await ordersCommand(period, getGlobalOpts());

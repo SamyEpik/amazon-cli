@@ -18,6 +18,11 @@ export interface Marketplace {
   /** Human-readable name for messages */
   name: string;
   features: Record<MarketplaceFeature, boolean>;
+  /**
+   * Search refinement (`rh` value, URL-encoded) for "Prime eligible only", e.g. "p_85%3A2470955011".
+   * Undefined where the id is not known: `--prime` is then rejected.
+   */
+  primeRefinement?: string;
 }
 
 export const DEFAULT_DOMAIN = 'amazon.de';
@@ -31,6 +36,8 @@ export const MARKETPLACES: Record<string, Marketplace> = {
     currency: 'EUR',
     name: 'Amazon.de',
     features: { wholeFoods: false, fresh: false, subscribeAndSave: true },
+    // The US id p_85:2470955011 returns 0 results on amazon.de; the .de Prime id is not known yet.
+    primeRefinement: undefined,
   },
   'amazon.com': {
     domain: 'amazon.com',
@@ -40,6 +47,7 @@ export const MARKETPLACES: Record<string, Marketplace> = {
     currency: 'USD',
     name: 'Amazon.com',
     features: { wholeFoods: true, fresh: true, subscribeAndSave: true },
+    primeRefinement: 'p_85%3A2470955011',
   },
 };
 
@@ -140,6 +148,21 @@ export function hasFeature(feature: MarketplaceFeature): boolean {
 export function requireFeature(feature: MarketplaceFeature): void {
   const mp = getMarketplace();
   if (!mp.features[feature]) throw new FeatureUnavailableError(feature, mp);
+}
+
+/** Thrown when `--prime` is used on a marketplace without a known Prime search refinement. */
+export class PrimeFilterUnsupportedError extends AmzError {
+  constructor(marketplace: Marketplace) {
+    super(`--prime filter is not supported on ${marketplace.name} yet.`);
+    this.name = 'PrimeFilterUnsupportedError';
+  }
+}
+
+/** Prime search refinement of the active marketplace. Throws PrimeFilterUnsupportedError if unknown. */
+export function requirePrimeRefinement(): string {
+  const mp = getMarketplace();
+  if (!mp.primeRefinement) throw new PrimeFilterUnsupportedError(mp);
+  return mp.primeRefinement;
 }
 
 // --- Grocery (Whole Foods / Amazon Fresh) ---
