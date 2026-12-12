@@ -1,5 +1,6 @@
 import pc from 'picocolors';
 import type { Product, CartItem, Order, Staple } from '../models/product.js';
+import { formatPrice, formatCount, formatRating } from '../utils/numbers.js';
 
 export function formatJson(data: unknown): string {
   return JSON.stringify(data, null, 2);
@@ -16,8 +17,8 @@ export function formatProductTable(products: Product[]): string {
   products.forEach((p, i) => {
     const num = pc.dim(`${(i + 1).toString().padEnd(4)}`);
     const asin = pc.cyan(p.asin.padEnd(14));
-    const price = p.price ? pc.green(`$${p.price.toFixed(2)}`.padEnd(12)) : pc.dim('N/A'.padEnd(12));
-    const rating = p.rating ? pc.yellow(`${p.rating}/5`.padEnd(10)) : pc.dim('N/A'.padEnd(10));
+    const price = p.price != null ? pc.green(formatPrice(p.price).padEnd(12)) : pc.dim('N/A'.padEnd(12));
+    const rating = p.rating != null ? pc.yellow(`${formatRating(p.rating)}/5`.padEnd(10)) : pc.dim('N/A'.padEnd(10));
     const prime = p.isPrime ? pc.blue('Yes'.padEnd(7)) : pc.dim('No'.padEnd(7));
     const title = p.title.length > 50 ? p.title.slice(0, 47) + '...' : p.title;
     lines.push(`  ${num}${asin}${price}${rating}${prime}${title}`);
@@ -33,8 +34,8 @@ export function formatProductDetail(p: Product): string {
   lines.push(pc.bold(`  ${p.title}`));
   lines.push('');
   lines.push(`  ${pc.dim('ASIN:')}     ${pc.cyan(p.asin)}`);
-  lines.push(`  ${pc.dim('Price:')}    ${p.price ? pc.green(`$${p.price.toFixed(2)}`) : pc.dim('N/A')}`);
-  lines.push(`  ${pc.dim('Rating:')}   ${p.rating ? pc.yellow(`${p.rating}/5`) : pc.dim('N/A')}${p.reviewCount ? pc.dim(` (${p.reviewCount.toLocaleString()} reviews)`) : ''}`);
+  lines.push(`  ${pc.dim('Price:')}    ${p.price != null ? pc.green(formatPrice(p.price)) : pc.dim('N/A')}`);
+  lines.push(`  ${pc.dim('Rating:')}   ${p.rating != null ? pc.yellow(`${formatRating(p.rating)}/5`) : pc.dim('N/A')}${p.reviewCount ? pc.dim(` (${formatCount(p.reviewCount)} reviews)`) : ''}`);
   lines.push(`  ${pc.dim('Prime:')}    ${p.isPrime ? pc.blue('Yes') : pc.dim('No')}`);
   lines.push(`  ${pc.dim('URL:')}      ${pc.dim(p.url)}`);
   lines.push('');
@@ -52,14 +53,14 @@ export function formatCart(items: CartItem[], subtotal: number | null): string {
   for (const item of items) {
     const asin = pc.cyan(item.asin.padEnd(14));
     const qty = pc.dim(String(item.quantity).padEnd(6));
-    const price = item.price ? pc.green(`$${item.price.toFixed(2)}`.padEnd(12)) : pc.dim('N/A'.padEnd(12));
+    const price = item.price != null ? pc.green(formatPrice(item.price).padEnd(12)) : pc.dim('N/A'.padEnd(12));
     const title = item.title.length > 50 ? item.title.slice(0, 47) + '...' : item.title;
     lines.push(`  ${asin}${qty}${price}${title}`);
   }
 
   lines.push(pc.dim(`  ${'─'.repeat(80)}`));
   if (subtotal !== null) {
-    lines.push(pc.bold(`  Subtotal: ${pc.green(`$${subtotal.toFixed(2)}`)}`));
+    lines.push(pc.bold(`  Subtotal: ${pc.green(formatPrice(subtotal))}`));
   }
   lines.push('');
   return lines.join('\n');
@@ -74,7 +75,7 @@ export function formatOrders(orders: Order[]): string {
   for (const order of orders) {
     lines.push(pc.bold(`  Order ${pc.cyan(order.orderId)}`));
     lines.push(`  ${pc.dim('Date:')}   ${order.date}`);
-    lines.push(`  ${pc.dim('Total:')}  ${order.total ? pc.green(`$${order.total.toFixed(2)}`) : pc.dim('N/A')}`);
+    lines.push(`  ${pc.dim('Total:')}  ${order.total != null ? pc.green(formatPrice(order.total)) : pc.dim('N/A')}`);
     lines.push(`  ${pc.dim('Status:')} ${order.status}`);
     if (order.estimatedDelivery) {
       lines.push(`  ${pc.dim('ETA:')}    ${pc.cyan(order.estimatedDelivery)}`);

@@ -22,7 +22,8 @@
     "build": "tsup",
     "start": "node dist/cli.js",
     "mcp": "node dist/mcp.js",
-    "health": "tsx scripts/health-check.ts"
+    "health": "tsx scripts/health-check.ts",
+    "test": "tsx --test test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
